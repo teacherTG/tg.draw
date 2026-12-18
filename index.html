@@ -123,6 +123,7 @@
                     <button id="fill-all-btn" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-2 sm:px-3 rounded-lg font-bold shadow transition active:scale-95">
                         전체 대진짜기 ⚡
                     </button>
+                    <button id="manage-teams-btn" type="button" class="text-xs bg-white border border-gray-300 text-gray-700 py-2 px-3 rounded-lg font-bold">참가팀 관리</button>
                     <button id="reset-btn" class="text-xs bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 px-2 sm:px-3 rounded-lg font-bold shadow transition active:scale-95">
                         초기화 🔄
                     </button>
@@ -168,6 +169,14 @@
             </div>
         </main>
 
+        <dialog id="match-tools" aria-labelledby="match-tools-title" class="w-[calc(100%-2rem)] max-w-md max-h-[85dvh] p-0 rounded-xl border border-gray-200 shadow-xl backdrop:bg-black/50">
+            <div class="sticky top-0 bg-white flex items-center justify-between border-b border-gray-200 p-4">
+                <h3 id="match-tools-title" class="font-bold"></h3>
+                <form method="dialog"><button type="submit" class="min-h-10 px-3 text-sm font-bold">닫기</button></form>
+            </div>
+            <p id="match-tools-notice" role="status" class="px-4 pt-3 text-sm text-gray-600"></p>
+            <div id="match-tools-body" class="p-4"></div>
+        </dialog>
         <!-- Modal (for reset confirmation) -->
         <div id="reset-modal" class="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
             <div class="bg-white p-6 rounded-2xl w-10/12 max-w-sm shadow-2xl">
@@ -261,7 +270,10 @@
             let selectedClasses = [];
             let teams = []; // status: 'waiting'|'playing'|'scheduled'
             let matchHistory = [];
-            let completedMatches = []; // 전체 대진표 기록용
+            let completedMatches = [];
+            let recordId = 0;
+            let historyCourtId = null;
+            let pendingWithdrawal = null;
             let globalTick = 0;
 
             let courts = [
@@ -289,6 +301,10 @@
             const fillAllBtn = document.getElementById('fill-all-btn');
             const statsBody = document.getElementById('stats-body');
             
+            const toolsModal = document.getElementById('match-tools');
+            const toolsTitle = document.getElementById('match-tools-title');
+            const toolsBody = document.getElementById('match-tools-body');
+            const toolsNotice = document.getElementById('match-tools-notice');
             const resetBtn = document.getElementById('reset-btn');
             const resetModal = document.getElementById('reset-modal');
             const cancelResetBtn = document.getElementById('cancel-reset-btn');
@@ -450,6 +466,9 @@
                 teams = [];
                 matchHistory = [];
                 completedMatches = [];
+                recordId = 0;
+                historyCourtId = null;
+                pendingWithdrawal = null;
                 globalTick = 0;
                 courts.forEach(c => { c.match = null; c.upcoming = null; });
                 
@@ -462,8 +481,62 @@
                 setupView.classList.remove('hidden');
             });
 
+            document.getElementById('manage-teams-btn').addEventListener('click', () => {
+                historyCourtId = null;
+                pendingWithdrawal = null;
+                toolsNotice.textContent = '빠지는 팀만 제외하세요. 필요하면 다시 참가시킬 수 있어요.';
+                renderTeamManager();
+                toolsModal.showModal();
+            });
+            toolsBody.addEventListener('click', ({target}) => {
+                const button = target.closest('button[data-action]');
+                if (!button) return;
+                const action = button.dataset.action;
+                if (action === 'reopen') {
+                    const record = completedMatches.find(m => m.id === Number(button.dataset.recordId) && m.courtId === historyCourtId);
+                    if (!record || reopenBlocker(record)) { renderCourtHistory(); return; }
+                    const court = courts.find(c => c.id === record.courtId);
+                    court.match = [record.tA, record.tB].map(saved => teams.find(t => t.id === saved.id));
+                    court.match.forEach(team => { team.status = 'playing'; });
+                    completedMatches = completedMatches.filter(m => m.id !== record.id);
+                    toolsModal.close();
+                    renderMatchState();
+                    courtsContainer.querySelector(`.court-history-btn[data-court-id="${court.id}"]`)?.focus();
+                    return;
+                }
+                const team = teams.find(t => t.id === button.dataset.teamId);
+                if (!team) return;
+                if (action === 'withdraw' && ['playing','scheduled'].includes(team.status)) {
+                    pendingWithdrawal = team.id;
+                    renderTeamManager();
+                    toolsBody.querySelector('[data-action="cancel"]')?.focus();
+                    return;
+                }
+                if (action === 'cancel') {
+                    pendingWithdrawal = null;
+                } else if (action === 'rejoin' && team.status === 'withdrawn') {
+                    team.status = 'waiting';
+                    toolsNotice.textContent = `${teamName(team)} 다시 참가했어요.`;
+                } else if ((action === 'withdraw' && team.status === 'waiting') || (action === 'confirm' && team.id === pendingWithdrawal)) {
+                    withdrawTeam(team);
+                    toolsNotice.textContent = `${teamName(team)} 제외했어요.`;
+                } else return;
+                pendingWithdrawal = null;
+                renderMatchState();
+                renderTeamManager();
+                for (const b of toolsBody.querySelectorAll('button[data-team-id]')) if (b.dataset.teamId === team.id) b.focus();
+            });
+
             // Handle dynamically generated court buttons
             courtsContainer.addEventListener('click', (e) => {
+                const historyBtn = e.target.closest('.court-history-btn');
+                if (historyBtn) {
+                    historyCourtId = historyBtn.dataset.courtId;
+                    toolsNotice.textContent = '실수로 종료한 경기를 다시 열어도 경기 횟수는 늘지 않아요.';
+                    renderCourtHistory();
+                    toolsModal.showModal();
+                    return;
+                }
                 const createBtn = e.target.closest('.create-match-btn');
                 const endBtn = e.target.closest('.end-match-btn');
                 const scheduleBtn = e.target.closest('.schedule-match-btn');
@@ -494,6 +567,80 @@
 
             // --- Core Logic ---
 
+            function renderMatchState() {
+                renderCourts();
+                renderRestingTeams();
+                updateStatsTable();
+            }
+
+            function teamName(team) { return `${team.classId}반 ${team.type}`; }
+
+            function renderTeamManager() {
+                toolsTitle.textContent = '참가팀 관리';
+                const statuses = { waiting: '대기', playing: '경기 중', scheduled: '다음 경기 예정', withdrawn: '제외됨' };
+                toolsBody.innerHTML = teams.map(team => {
+                    const excluded = team.status === 'withdrawn';
+                    const confirm = pendingWithdrawal === team.id;
+                    const name = teamName(team);
+                    return `<div class="border-b border-gray-200 py-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm"><strong>${name}</strong> <span class="text-xs text-gray-500">${statuses[team.status]}</span></span>
+                            ${confirm ? '' : `<button type="button" data-team-id="${team.id}" data-action="${excluded ? 'rejoin' : 'withdraw'}" aria-label="${name} ${excluded ? '다시 참가' : '제외'}" class="min-h-10 px-3 rounded-lg border border-gray-200 text-sm font-semibold">${excluded ? '다시 참가' : '제외'}</button>`}
+                        </div>
+                        ${confirm ? `<p class="mt-2 text-sm text-gray-600">${team.status === 'playing' ? '현재 경기는 중단되고 경기 횟수에 포함되지 않아요.' : '이 팀이 포함된 예정 경기는 취소돼요.'}</p>
+                        <div class="mt-2 flex justify-end gap-2 text-sm">
+                            <button type="button" data-team-id="${team.id}" data-action="cancel" class="min-h-10 px-3 rounded-lg border border-gray-200">취소</button>
+                            <button type="button" data-team-id="${team.id}" data-action="confirm" class="min-h-10 px-3 rounded-lg bg-red-700 text-white font-bold">팀 제외 확인</button>
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            function addCourtRecord(court, a, b, kind = 'finished') {
+                completedMatches.push({ id: ++recordId, courtId: court.id, kind, tA: { ...a }, tB: { ...b } });
+            }
+
+            function withdrawTeam(team) {
+                courts.forEach(court => {
+                    if (court.upcoming?.includes(team)) cancelUpcomingForCourt(court.id);
+                    if (!court.match?.includes(team)) return;
+                    const [a, b] = court.match;
+                    const i = matchHistory.lastIndexOf(getMatchId(a, b));
+                    if (i >= 0) matchHistory.splice(i, 1);
+                    [a, b].forEach(t => { t.status = 'waiting'; t.playCount = Math.max(0, t.playCount - 1); });
+                    addCourtRecord(court, a, b, 'interrupted');
+                    court.match = null;
+                });
+                team.status = 'withdrawn';
+            }
+
+            function reopenBlocker(record) {
+                if (record.kind === 'interrupted') return '팀 제외로 중단된 경기';
+                const court = courts.find(c => c.id === record.courtId);
+                if (court.match) return '이 코트에 진행 중인 경기가 있어요.';
+                for (const saved of [record.tA, record.tB]) {
+                    const team = teams.find(t => t.id === saved.id);
+                    if (!team || team.status === 'withdrawn') return `${teamName(saved)}: 참가 제외된 팀이에요.`;
+                    if (team.status === 'playing') return `${teamName(saved)}: 다른 경기 진행 중이에요.`;
+                    if (team.status === 'scheduled') return `${teamName(saved)}: 예정 경기를 먼저 취소하세요.`;
+                }
+                return null;
+            }
+
+            function renderCourtHistory() {
+                const court = courts.find(c => c.id === historyCourtId);
+                toolsTitle.textContent = `${court.title} 경기 내역`;
+                const records = completedMatches.filter(m => m.courtId === court.id).slice().reverse();
+                toolsBody.innerHTML = records.length ? records.map(m => {
+                    const reason = reopenBlocker(m);
+                    return `<div class="border-b border-gray-200 py-3">
+                        <p class="text-sm font-bold">${teamName(m.tA)} vs ${teamName(m.tB)}</p>
+                        ${reason ? `<p class="mt-1 text-xs text-gray-600">${reason}</p>` :
+                        `<button type="button" data-action="reopen" data-record-id="${m.id}" class="mt-2 min-h-10 rounded-lg bg-indigo-50 text-indigo-800 px-3 text-sm font-bold">이 경기 다시 열기</button>`}
+                    </div>`;
+                }).join('') : '<p class="text-sm text-gray-600">아직 종료한 경기가 없어요.</p>';
+            }
+
             function initializeTeams(roster) {
                 teams = roster.map(({ classId, type, gender }) => ({
                     id: `${classId}-${type}`, classId, type, gender,
@@ -513,7 +660,7 @@
                 
                 if (!bestPair) {
                     if (showWarning) {
-                        alert(hasCrossClassPair(teams, court.gender)
+                        alert(hasCrossClassPair(teams.filter(t => t.status !== 'withdrawn'), court.gender)
                             ? '대기 중인 다른 반 팀이 부족합니다. 다른 경기가 끝나거나 예정 경기를 취소한 뒤 다시 시도하세요.'
                             : '이 부문은 서로 다른 반에서 참가한 팀이 부족해 대진을 만들 수 없습니다.');
                     }
@@ -578,13 +725,7 @@
 
                 const [tA, tB] = court.match;
                 
-                // 기록 저장 (전체 대진보기용)
-                completedMatches.push({
-                    courtId: court.id,
-                    courtTitle: court.title,
-                    tA: { ...tA },
-                    tB: { ...tB }
-                });
+                addCourtRecord(court, tA, tB);
                 
                 // Update teams in global array
                 const realTa = teams.find(t => t.id === tA.id);
@@ -677,7 +818,7 @@
                 
                 courts.forEach(court => {
                     const isBlue = court.theme === 'blue';
-                    const canPlayCategory = hasCrossClassPair(teams, court.gender);
+                    const canPlayCategory = hasCrossClassPair(teams.filter(t => t.status !== 'withdrawn'), court.gender);
                     const themeColors = {
                         bg: isBlue ? 'bg-blue-50' : 'bg-pink-50',
                         border: isBlue ? 'border-blue-200' : 'border-pink-200',
@@ -766,8 +907,8 @@
                     const courtHtml = `
                         <div class="${themeColors.bg} border ${themeColors.border} rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[170px]">
                             <div class="${themeColors.badge} px-4 py-2 font-black text-sm border-b ${themeColors.border} flex justify-between items-center">
-                                <span>${court.title}</span>
-                                ${court.match ? '<span class="flex h-3 w-3"><span class="animate-ping absolute inline-flex h-3 w-3 rounded-full bg-red-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span></span>' : ''}
+                                <span>${court.title}${court.match ? ' · 경기 중' : ''}</span>
+                                <button type="button" data-court-id="${court.id}" aria-label="${court.title} 경기 내역" class="court-history-btn min-h-9 rounded-lg bg-white border border-current px-2 text-xs font-semibold">경기 내역</button>
                             </div>
                             ${contentHtml}
                         </div>
@@ -804,7 +945,7 @@
                     // 1. History (완료된 경기)
                     courtMatches.forEach((m) => {
                         html += `<li class="px-4 py-2.5 text-gray-400 line-through decoration-gray-300 flex items-center">
-                            <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded mr-3 shrink-0">종료</span>
+                            <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded mr-3 shrink-0">${m.kind === 'interrupted' ? '중단' : '종료'}</span>
                             ${m.tA.classId}반 ${m.tA.type} <span class="mx-2 text-gray-300">vs</span> ${m.tB.classId}반 ${m.tB.type}
                         </li>`;
                     });
@@ -875,7 +1016,8 @@
                     const fBTeam = cTeams.find(t => t.type === '여B');
 
                     const getCountHtml = (team) => {
-                        if(!team) return '-';
+                        if (!team) return '-';
+                        if (team.status === 'withdrawn') return `<span class="text-gray-500">${team.playCount}<br><small>제외</small></span>`;
                         const minPlays = Math.min(...teams.map(t => t.playCount));
                         const isMin = team.playCount === minPlays;
                         
