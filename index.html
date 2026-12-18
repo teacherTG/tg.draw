@@ -398,6 +398,8 @@
                 setupError.classList.add('hidden');
                 selectedClasses = [...new Set(roster.map(team => team.classId))];
                 initializeTeams(roster);
+                // Start with one current matchup on each eligible court. Do not reserve next games yet.
+                courts.forEach(court => createMatchForCourt(court.id, false, false));
 
                 setupView.classList.add('hidden');
                 mainView.classList.remove('hidden');
@@ -578,21 +580,32 @@
             function renderTeamManager() {
                 toolsTitle.textContent = '참가팀 관리';
                 const statuses = { waiting: '대기', playing: '경기 중', scheduled: '다음 경기 예정', withdrawn: '제외됨' };
-                toolsBody.innerHTML = teams.map(team => {
-                    const excluded = team.status === 'withdrawn';
-                    const confirm = pendingWithdrawal === team.id;
-                    const name = teamName(team);
-                    return `<div class="border-b border-gray-200 py-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-sm"><strong>${name}</strong> <span class="text-xs text-gray-500">${statuses[team.status]}</span></span>
-                            ${confirm ? '' : `<button type="button" data-team-id="${team.id}" data-action="${excluded ? 'rejoin' : 'withdraw'}" aria-label="${name} ${excluded ? '다시 참가' : '제외'}" class="min-h-10 px-3 rounded-lg border border-gray-200 text-sm font-semibold">${excluded ? '다시 참가' : '제외'}</button>`}
+                toolsBody.innerHTML = selectedClasses.map(cls => {
+                    const classTeams = teams.filter(team => team.classId === cls);
+                    const playingCount = classTeams.filter(team => team.status !== 'withdrawn').length;
+                    const rows = classTeams.map(team => {
+                        const excluded = team.status === 'withdrawn';
+                        const confirm = pendingWithdrawal === team.id;
+                        const name = teamName(team);
+                        return `<div class="px-3 py-1.5">
+                            <div class="flex min-h-10 items-center justify-between gap-2">
+                                <span class="flex flex-wrap items-center gap-2 text-sm"><strong>${team.type}</strong> <span class="text-xs ${excluded ? 'text-red-700' : 'text-gray-600'}">${statuses[team.status]}</span></span>
+                                ${confirm ? '' : `<button type="button" data-team-id="${team.id}" data-action="${excluded ? 'rejoin' : 'withdraw'}" aria-label="${name} ${excluded ? '다시 참가' : '제외'}" class="min-h-10 px-3 rounded-lg border border-gray-200 text-sm font-semibold">${excluded ? '다시 참가' : '제외'}</button>`}
+                            </div>
+                            ${confirm ? `<p class="mt-2 text-sm text-gray-600">${team.status === 'playing' ? '현재 경기는 중단되고 경기 횟수에 포함되지 않아요.' : '이 팀이 포함된 예정 경기는 취소돼요.'}</p>
+                            <div class="mt-2 flex justify-end gap-2 pb-2 text-sm">
+                                <button type="button" data-team-id="${team.id}" data-action="cancel" class="min-h-10 px-3 rounded-lg border border-gray-200">취소</button>
+                                <button type="button" data-team-id="${team.id}" data-action="confirm" class="min-h-10 px-3 rounded-lg bg-red-700 text-white font-bold">팀 제외 확인</button>
+                            </div>` : ''}
+                        </div>`;
+                    }).join('');
+                    return `<section class="mb-3 overflow-hidden rounded-xl border border-gray-200" aria-labelledby="manage-class-${cls}">
+                        <div class="flex items-center justify-between gap-2 border-b border-gray-200 bg-indigo-50 px-3 py-2">
+                            <h4 id="manage-class-${cls}" class="text-sm font-bold text-indigo-900">${cls}반</h4>
+                            <span class="text-xs font-medium text-gray-700">참가 ${playingCount}/${classTeams.length}팀</span>
                         </div>
-                        ${confirm ? `<p class="mt-2 text-sm text-gray-600">${team.status === 'playing' ? '현재 경기는 중단되고 경기 횟수에 포함되지 않아요.' : '이 팀이 포함된 예정 경기는 취소돼요.'}</p>
-                        <div class="mt-2 flex justify-end gap-2 text-sm">
-                            <button type="button" data-team-id="${team.id}" data-action="cancel" class="min-h-10 px-3 rounded-lg border border-gray-200">취소</button>
-                            <button type="button" data-team-id="${team.id}" data-action="confirm" class="min-h-10 px-3 rounded-lg bg-red-700 text-white font-bold">팀 제외 확인</button>
-                        </div>` : ''}
-                    </div>`;
+                        <div class="divide-y divide-gray-100">${rows}</div>
+                    </section>`;
                 }).join('');
             }
 
