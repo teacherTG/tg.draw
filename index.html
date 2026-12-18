@@ -11,12 +11,11 @@
             font-family: 'Noto Sans KR', sans-serif;
             background-color: #f3f4f6; /* bg-gray-100 */
         }
-        /* Custom Checkbox Style for better mobile touch */
-        .class-checkbox:checked + label {
-            background-color: #3b82f6; /* bg-blue-500 */
-            color: white;
-            border-color: #3b82f6;
-        }
+        .roster-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
+        .roster-grid > label { min-height: 44px; }
+        .roster-grid > label:focus-within { outline: 2px solid #2563eb; outline-offset: 1px; }
+        .roster-grid input { width: 1.15rem; height: 1.15rem; accent-color: #2563eb; }
+        .roster-grid input[data-gender="F"] { accent-color: #be185d; }
         #app > header {
             flex-shrink: 0;
             display: grid;
@@ -84,16 +83,16 @@
 
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
-                <h2 class="text-xl font-bold mb-2 text-gray-800">✅ 참여 학급 선택</h2>
-                <p class="text-gray-500 text-sm mb-4">오늘 수업에 참여하는 반을 모두 선택해주세요. (최소 2개 반)</p>
-                
-                <div class="grid grid-cols-3 gap-3" id="class-selection-container">
-                    <!-- Checkboxes will be injected here by JS -->
+                <h2 class="text-xl font-bold mb-2 text-gray-800">✅ 반별 참가팀 선택</h2>
+                <p class="text-gray-600 text-sm mb-3">실제로 참가하는 팀만 체크하세요. 반 이름을 누르면 네 팀을 한 번에 선택하거나 해제할 수 있습니다.</p>
+                <div class="roster-grid text-xs text-center font-bold mb-1" aria-hidden="true">
+                    <span>전체</span><span>남A</span><span>남B</span><span>여A</span><span>여B</span>
                 </div>
+                <div class="grid gap-1" id="class-selection-container"></div>
             </div>
             
             <div class="mt-auto">
-                <div id="setup-error" class="text-red-500 text-sm font-bold mb-2 text-center hidden">최소 2개 이상의 반을 선택해야 합니다.</div>
+                <div id="setup-error" role="alert" class="text-red-600 text-sm font-bold mb-2 text-center hidden"></div>
                 <button id="start-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition transform active:scale-95 text-lg">
                     대진표 생성 시작 🚀
                 </button>
@@ -243,6 +242,10 @@
             });
             
             // --- State ---
+            const teamTypes = [
+                { type: '남A', gender: 'M' }, { type: '남B', gender: 'M' },
+                { type: '여A', gender: 'F' }, { type: '여B', gender: 'F' }
+            ];
             let selectedClasses = [];
             let teams = []; // status: 'waiting'|'playing'|'scheduled'
             let matchHistory = [];
@@ -281,32 +284,67 @@
             function initSetup() {
                 classContainer.innerHTML = '';
                 for (let i = 1; i <= 12; i++) {
-                    const div = document.createElement('div');
-                    div.className = 'relative';
-                    div.innerHTML = `
-                        <input type="checkbox" id="class-${i}" value="${i}" class="class-checkbox hidden peer">
-                        <label for="class-${i}" class="flex items-center justify-center w-full h-12 border-2 border-gray-300 rounded-xl text-gray-600 font-bold cursor-pointer transition-colors peer-checked:bg-blue-500 peer-checked:text-white peer-checked:border-blue-500 select-none">
-                            ${i}반
+                    const row = document.createElement('div');
+                    row.className = 'roster-grid rounded-lg border border-gray-200 bg-gray-50 p-0.5';
+                    row.dataset.classId = String(i);
+                    row.setAttribute('role', 'group');
+                    row.setAttribute('aria-label', `${i}반 참가팀`);
+                    row.innerHTML = `
+                        <label class="flex items-center justify-center gap-1 rounded text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="class-checkbox" aria-label="${i}반 전체 선택">${i}반
                         </label>
+                        ${teamTypes.map(({ type, gender }) => `
+                            <label class="flex items-center justify-center rounded cursor-pointer bg-white">
+                                <input type="checkbox" class="team-checkbox" value="${type}" data-class-id="${i}" data-gender="${gender}" aria-label="${i}반 ${type}">
+                            </label>`).join('')}
                     `;
-                    classContainer.appendChild(div);
+                    classContainer.appendChild(row);
                 }
+            }
+
+            function syncClassCheckbox(row) {
+                const all = row.querySelector('.class-checkbox');
+                const checked = row.querySelectorAll('.team-checkbox:checked').length;
+                all.checked = checked === teamTypes.length;
+                all.indeterminate = checked > 0 && !all.checked;
+            }
+
+            function hasCrossClassPair(roster, gender) {
+                return new Set(roster.filter(team => team.gender === gender).map(team => team.classId)).size >= 2;
             }
 
             initSetup();
 
             // --- Event Listeners ---
+            classContainer.addEventListener('change', event => {
+                const input = event.target;
+                if (!input.matches('.class-checkbox, .team-checkbox')) return;
+                const row = input.closest('[data-class-id][role="group"]');
+                if (!row) return;
+                if (input.matches('.class-checkbox')) {
+                    row.querySelectorAll('.team-checkbox').forEach(box => { box.checked = input.checked; });
+                }
+                syncClassCheckbox(row);
+                setupError.classList.add('hidden');
+            });
+
             startBtn.addEventListener('click', () => {
-                const checkedBoxes = document.querySelectorAll('.class-checkbox:checked');
-                if (checkedBoxes.length < 2) {
+                const roster = Array.from(classContainer.querySelectorAll('.team-checkbox:checked'), box => ({
+                    classId: Number(box.dataset.classId),
+                    type: box.value,
+                    gender: box.dataset.gender
+                }));
+                if (!hasCrossClassPair(roster, 'M') && !hasCrossClassPair(roster, 'F')) {
+                    setupError.textContent = roster.length === 0
+                        ? '참가할 팀을 먼저 선택하세요.'
+                        : '대진을 만들려면 남자 또는 여자 중 같은 부문에 서로 다른 반이 최소 2개 참가해야 합니다.';
                     setupError.classList.remove('hidden');
                     return;
                 }
                 setupError.classList.add('hidden');
-                
-                selectedClasses = Array.from(checkedBoxes).map(cb => parseInt(cb.value));
-                initializeTeams();
-                
+                selectedClasses = [...new Set(roster.map(team => team.classId))];
+                initializeTeams(roster);
+
                 setupView.classList.add('hidden');
                 mainView.classList.remove('hidden');
                 
@@ -377,8 +415,8 @@
                 globalTick = 0;
                 courts.forEach(c => { c.match = null; c.upcoming = null; });
                 
-                // Uncheck all boxes
-                document.querySelectorAll('.class-checkbox').forEach(cb => cb.checked = false);
+                // Clear individual and all-team selections.
+                initSetup();
                 setupError.classList.add('hidden');
                 
                 resetModal.classList.add('hidden');
@@ -418,14 +456,11 @@
 
             // --- Core Logic ---
 
-            function initializeTeams() {
-                teams = [];
-                selectedClasses.forEach(cls => {
-                    teams.push({ id: `${cls}-남A`, classId: cls, type: '남A', gender: 'M', playCount: 0, lastPlayed: -999, status: 'waiting' });
-                    teams.push({ id: `${cls}-남B`, classId: cls, type: '남B', gender: 'M', playCount: 0, lastPlayed: -999, status: 'waiting' });
-                    teams.push({ id: `${cls}-여A`, classId: cls, type: '여A', gender: 'F', playCount: 0, lastPlayed: -999, status: 'waiting' });
-                    teams.push({ id: `${cls}-여B`, classId: cls, type: '여B', gender: 'F', playCount: 0, lastPlayed: -999, status: 'waiting' });
-                });
+            function initializeTeams(roster) {
+                teams = roster.map(({ classId, type, gender }) => ({
+                    id: `${classId}-${type}`, classId, type, gender,
+                    playCount: 0, lastPlayed: -999, status: 'waiting'
+                }));
             }
 
             function createMatchForCourt(courtId, isUpcoming = false, showWarning = true) {
@@ -439,7 +474,11 @@
                 const bestPair = findBestPairForCourt(court.gender);
                 
                 if (!bestPair) {
-                    if(showWarning) alert(`대기 중인 ${court.gender === 'M' ? '남자' : '여자'} 팀이 부족합니다. 다른 경기가 종료되어야 합니다.`);
+                    if (showWarning) {
+                        alert(hasCrossClassPair(teams, court.gender)
+                            ? '대기 중인 다른 반 팀이 부족합니다. 다른 경기가 끝나거나 예정 경기를 취소한 뒤 다시 시도하세요.'
+                            : '이 부문은 서로 다른 반에서 참가한 팀이 부족해 대진을 만들 수 없습니다.');
+                    }
                     return false;
                 }
 
@@ -557,13 +596,11 @@
                         const tA = availableTeams[i];
                         const tB = availableTeams[j];
                         
-                        let score = 0;
+                        // 참가팀이 부족해도 같은 반끼리는 대진하지 않는다.
+                        if (tA.classId === tB.classId) continue;
 
                         // 1. 경기 횟수 (가장 중요): 뛴 횟수가 적은 팀들의 조합 우선
-                        score += (tA.playCount + tB.playCount) * 100000;
-
-                        // 2. 같은 반 매칭 금지: 절대 만나지 않도록 거대한 페널티
-                        if (tA.classId === tB.classId) score += 10000000;
+                        let score = (tA.playCount + tB.playCount) * 100000;
 
                         // 3. 중복 대진 방지: 전에 붙었던 팀들끼리 또 붙지 않게 페널티
                         const matchId = getMatchId(tA, tB);
@@ -602,6 +639,7 @@
                 
                 courts.forEach(court => {
                     const isBlue = court.theme === 'blue';
+                    const canPlayCategory = hasCrossClassPair(teams, court.gender);
                     const themeColors = {
                         bg: isBlue ? 'bg-blue-50' : 'bg-pink-50',
                         border: isBlue ? 'border-blue-200' : 'border-pink-200',
@@ -653,10 +691,10 @@
                     } else {
                         contentHtml += `
                             <div class="flex-1 flex flex-col items-center justify-center p-6 m-2 bg-white bg-opacity-60 rounded-xl border border-dashed ${themeColors.border}">
-                                <span class="text-gray-400 text-sm font-medium mb-3">코트가 비어있습니다</span>
-                                <button data-court-id="${court.id}" class="create-match-btn ${themeColors.btn} text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition transform active:scale-95">
+                                <span class="text-gray-500 text-sm font-medium text-center ${canPlayCategory ? 'mb-3' : ''}">${canPlayCategory ? '코트가 비어있습니다' : '이 부문에 참가한 다른 반 팀이 부족합니다.'}</span>
+                                ${canPlayCategory ? `<button data-court-id="${court.id}" class="create-match-btn ${themeColors.btn} text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition transform active:scale-95">
                                     새 대진 짜기 🎲
-                                </button>
+                                </button>` : ''}
                             </div>
                         `;
                     }
@@ -763,7 +801,7 @@
                 const waitingTeams = teams.filter(t => t.status === 'waiting');
                 
                 if (waitingTeams.length === 0) {
-                    restingTeamsEl.innerHTML = "<span class='text-gray-400 font-medium'>모든 팀이 경기 중입니다.</span>";
+                    restingTeamsEl.innerHTML = "<span class='text-gray-400 font-medium'>대기 중인 팀이 없습니다.</span>";
                     return;
                 }
 
