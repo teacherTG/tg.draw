@@ -11,11 +11,17 @@
             font-family: 'Noto Sans KR', sans-serif;
             background-color: #f3f4f6; /* bg-gray-100 */
         }
-        .roster-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; }
-        .roster-grid > label { min-height: 44px; }
-        .roster-grid > label:focus-within { outline: 2px solid #2563eb; outline-offset: 1px; }
-        .roster-grid input { width: 1.15rem; height: 1.15rem; accent-color: #2563eb; }
-        .roster-grid input[data-gender="F"] { accent-color: #be185d; }
+        .class-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+        .class-option { display: block; position: relative; cursor: pointer; }
+        .class-option > input { position: absolute; opacity: 0; }
+        .class-option > span { display: flex; align-items: center; justify-content: center; gap: .25rem; min-height: 44px; border: 1px solid #d1d5db; border-radius: .65rem; font-weight: 700; color: #374151; }
+        .class-option > input:checked + span { border-color: #4338ca; color: #3730a3; background: #eef2ff; }
+        .class-option > input:focus-visible + span { outline: 2px solid #4338ca; outline-offset: 2px; }
+        .class-option small { color: #4338ca; font-size: .7rem; }
+        .exception-row { display: grid; grid-template-columns: 2.35rem repeat(4, minmax(0, 1fr)); gap: .25rem; align-items: center; }
+        .exception-row label { display: flex; align-items: center; justify-content: center; gap: .2rem; min-height: 44px; font-size: .75rem; }
+        .exception-row input { accent-color: #4338ca; }
+        .exception-row[hidden], #exception-settings[hidden], #exception-rows[hidden] { display: none; }
         #app > header {
             flex-shrink: 0;
             display: grid;
@@ -83,12 +89,18 @@
 
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
-                <h2 class="text-xl font-bold mb-2 text-gray-800">✅ 반별 참가팀 선택</h2>
-                <p class="text-gray-600 text-sm mb-3">실제로 참가하는 팀만 체크하세요. 반 이름을 누르면 네 팀을 한 번에 선택하거나 해제할 수 있습니다.</p>
-                <div class="roster-grid text-xs text-center font-bold mb-1" aria-hidden="true">
-                    <span>전체</span><span>남A</span><span>남B</span><span>여A</span><span>여B</span>
+                <h2 class="text-xl font-bold mb-2 text-gray-800">참가하는 반 선택</h2>
+                <p class="text-gray-600 text-sm mb-4">반을 고르면 남A·남B·여A·여B가 모두 참가해요.</p>
+                <div class="class-grid" id="class-selection-container"></div>
+                <div id="exception-settings" hidden class="mt-4 rounded-xl border border-gray-200 px-3">
+                    <button id="exception-toggle" type="button" aria-expanded="false" aria-controls="exception-rows" class="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-gray-700">
+                        <span id="exception-title">빠지는 팀 설정</span><span id="exception-indicator" aria-hidden="true">+</span>
+                    </button>
+                    <div id="exception-rows" hidden class="border-t border-gray-200 pb-2">
+                        <p class="text-xs text-gray-600 py-2">참가하지 않는 팀의 체크만 해제하세요.</p>
+                        <div id="exception-list" class="divide-y divide-gray-100"></div>
+                    </div>
                 </div>
-                <div class="grid gap-1" id="class-selection-container"></div>
             </div>
             
             <div class="mt-auto">
@@ -263,6 +275,12 @@
             const setupView = document.getElementById('setup-view');
             const mainView = document.getElementById('main-view');
             const classContainer = document.getElementById('class-selection-container');
+            const exceptionSettings = document.getElementById('exception-settings');
+            const exceptionToggle = document.getElementById('exception-toggle');
+            const exceptionRows = document.getElementById('exception-rows');
+            const exceptionList = document.getElementById('exception-list');
+            const exceptionTitle = document.getElementById('exception-title');
+            const exceptionIndicator = document.getElementById('exception-indicator');
             const startBtn = document.getElementById('start-btn');
             const setupError = document.getElementById('setup-error');
             
@@ -281,32 +299,46 @@
             const viewOverallBtn = document.getElementById('view-overall-btn');
 
             // --- Initialization ---
-            function initSetup() {
-                classContainer.innerHTML = '';
-                for (let i = 1; i <= 12; i++) {
-                    const row = document.createElement('div');
-                    row.className = 'roster-grid rounded-lg border border-gray-200 bg-gray-50 p-0.5';
-                    row.dataset.classId = String(i);
-                    row.setAttribute('role', 'group');
-                    row.setAttribute('aria-label', `${i}반 참가팀`);
-                    row.innerHTML = `
-                        <label class="flex items-center justify-center gap-1 rounded text-xs font-bold cursor-pointer">
-                            <input type="checkbox" class="class-checkbox" aria-label="${i}반 전체 선택">${i}반
-                        </label>
-                        ${teamTypes.map(({ type, gender }) => `
-                            <label class="flex items-center justify-center rounded cursor-pointer bg-white">
-                                <input type="checkbox" class="team-checkbox" value="${type}" data-class-id="${i}" data-gender="${gender}" aria-label="${i}반 ${type}">
-                            </label>`).join('')}
-                    `;
-                    classContainer.appendChild(row);
-                }
+            function setExceptionsOpen(open) {
+                exceptionRows.hidden = !open;
+                exceptionToggle.setAttribute('aria-expanded', String(open));
+                exceptionIndicator.textContent = open ? '−' : '+';
             }
 
-            function syncClassCheckbox(row) {
-                const all = row.querySelector('.class-checkbox');
-                const checked = row.querySelectorAll('.team-checkbox:checked').length;
-                all.checked = checked === teamTypes.length;
-                all.indeterminate = checked > 0 && !all.checked;
+            function initSetup() {
+                classContainer.innerHTML = '';
+                exceptionList.innerHTML = '';
+                for (let i = 1; i <= 12; i++) {
+                    classContainer.insertAdjacentHTML('beforeend', `
+                        <label class="class-option">
+                            <input type="checkbox" class="class-checkbox" value="${i}" aria-label="${i}반">
+                            <span>${i}반 <small id="class-note-${i}" aria-hidden="true"></small></span>
+                        </label>`);
+                    exceptionList.insertAdjacentHTML('beforeend', `
+                        <div id="exception-${i}" class="exception-row" hidden role="group" aria-label="${i}반 팀 설정">
+                            <span class="text-xs font-bold">${i}반</span>
+                            ${teamTypes.map(({ type, gender }) => `
+                                <label>
+                                    <input type="checkbox" class="team-checkbox" value="${type}" data-class-id="${i}" data-gender="${gender}" aria-label="${i}반 ${type}">
+                                    <span>${type}</span>
+                                </label>`).join('')}
+                        </div>`);
+                }
+                setExceptionsOpen(false);
+                syncExceptions();
+            }
+
+            function syncExceptions() {
+                const classes = [...classContainer.querySelectorAll('.class-checkbox:checked')];
+                let changes = 0;
+                classes.forEach(({ value }) => {
+                    const count = document.getElementById(`exception-${value}`).querySelectorAll('.team-checkbox:checked').length;
+                    document.getElementById(`class-note-${value}`).textContent = count === teamTypes.length ? '' : `${count}팀`;
+                    changes += teamTypes.length - count;
+                });
+                exceptionSettings.hidden = classes.length === 0;
+                if (exceptionSettings.hidden) setExceptionsOpen(false);
+                exceptionTitle.textContent = changes ? `빠지는 팀 설정 (${changes}팀 제외)` : '빠지는 팀 설정';
             }
 
             function hasCrossClassPair(roster, gender) {
@@ -316,20 +348,26 @@
             initSetup();
 
             // --- Event Listeners ---
-            classContainer.addEventListener('change', event => {
-                const input = event.target;
-                if (!input.matches('.class-checkbox, .team-checkbox')) return;
-                const row = input.closest('[data-class-id][role="group"]');
-                if (!row) return;
-                if (input.matches('.class-checkbox')) {
-                    row.querySelectorAll('.team-checkbox').forEach(box => { box.checked = input.checked; });
-                }
-                syncClassCheckbox(row);
+            exceptionToggle.addEventListener('click', () => setExceptionsOpen(exceptionRows.hidden));
+
+            classContainer.addEventListener('change', ({ target }) => {
+                if (!target.matches('.class-checkbox')) return;
+                const row = document.getElementById(`exception-${target.value}`);
+                row.hidden = !target.checked;
+                row.querySelectorAll('.team-checkbox').forEach(box => { box.checked = target.checked; });
+                document.getElementById(`class-note-${target.value}`).textContent = '';
+                syncExceptions();
+                setupError.classList.add('hidden');
+            });
+
+            exceptionList.addEventListener('change', ({ target }) => {
+                if (!target.matches('.team-checkbox')) return;
+                syncExceptions();
                 setupError.classList.add('hidden');
             });
 
             startBtn.addEventListener('click', () => {
-                const roster = Array.from(classContainer.querySelectorAll('.team-checkbox:checked'), box => ({
+                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked'), box => ({
                     classId: Number(box.dataset.classId),
                     type: box.value,
                     gender: box.dataset.gender
