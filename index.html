@@ -90,8 +90,31 @@
 
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
+                <div class="mb-5">
+                    <h2 class="text-lg font-bold mb-1 text-gray-800">사용할 코트</h2>
+                    <p class="text-xs text-gray-500 mb-2">사용할 코트만 선택하세요.</p>
+                    <div id="court-toggles" class="class-grid">
+                        <label class="class-option">
+                            <input type="checkbox" class="court-toggle" value="1" aria-label="1코트 (남자)" checked>
+                            <span class="flex-col text-sm">1코트 <small>남자</small></span>
+                        </label>
+                        <label class="class-option">
+                            <input type="checkbox" class="court-toggle" value="2" aria-label="2코트 (남자)" checked>
+                            <span class="flex-col text-sm">2코트 <small>남자</small></span>
+                        </label>
+                        <label class="class-option">
+                            <input type="checkbox" class="court-toggle" value="3" aria-label="3코트 (여자)" checked>
+                            <span class="flex-col text-sm">3코트 <small>여자</small></span>
+                        </label>
+                        <label class="class-option">
+                            <input type="checkbox" class="court-toggle" value="4" aria-label="4코트 (여자)" checked>
+                            <span class="flex-col text-sm">4코트 <small>여자</small></span>
+                        </label>
+                    </div>
+                    <p id="court-count-summary" class="text-xs text-indigo-800 font-semibold mt-2" aria-live="polite">4개 코트 사용</p>
+                </div>
                 <h2 class="text-xl font-bold mb-2 text-gray-800">참가하는 반 선택</h2>
-                <p class="text-gray-600 text-sm mb-4">반을 고르면 남A·남B·여A·여B가 모두 참가해요.</p>
+                <p class="text-gray-600 text-sm mb-4">반을 고르면 사용 코트에 해당하는 남·여 A/B팀이 참가해요.</p>
                 <div class="class-grid" id="class-selection-container"></div>
                 <div class="flex items-center justify-between mt-2">
                     <span id="class-selection-summary" class="text-xs font-semibold text-indigo-800" aria-live="polite">0개 반 선택</span>
@@ -298,6 +321,8 @@
             const mainView = document.getElementById('main-view');
             const classContainer = document.getElementById('class-selection-container');
             const autoInitial = document.getElementById('auto-initial');
+            const courtToggles = [...document.querySelectorAll('.court-toggle')];
+            const courtCountSummary = document.getElementById('court-count-summary');
             const clearClasses = document.getElementById('clear-classes');
             const classSelectionSummary = document.getElementById('class-selection-summary');
             const exceptionSettings = document.getElementById('exception-settings');
@@ -370,6 +395,20 @@
                 syncExceptions();
             }
 
+            function selectedCourts() {
+                return buildCourts(courtToggles.filter(box => box.checked).map(box => ({
+                    number: Number(box.value), gender: Number(box.value) <= 2 ? 'M' : 'F'
+                })));
+            }
+            function syncCourtToggles() {
+                const active = selectedCourts();
+                const genders = new Set(active.map(court => court.gender));
+                courtCountSummary.textContent = active.length + '개 코트 사용';
+                exceptionList.querySelectorAll('.team-checkbox').forEach(box => { box.disabled = !genders.has(box.dataset.gender); });
+                syncExceptions();
+                setupError.classList.add('hidden');
+            }
+
             function syncExceptions() {
                 const classes = [...classContainer.querySelectorAll('.class-checkbox:checked')];
                 let changes = 0;
@@ -389,8 +428,10 @@
             }
 
             initSetup();
+            syncCourtToggles();
 
             // --- Event Listeners ---
+            courtToggles.forEach(box => box.addEventListener('change', syncCourtToggles));
             clearClasses.addEventListener('click', () => {
                 classContainer.querySelectorAll('.class-checkbox:checked').forEach(box => setClassSelected(box, false));
                 syncExceptions();
@@ -412,7 +453,13 @@
             });
 
             startBtn.addEventListener('click', () => {
-                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked'), box => ({
+                const active = selectedCourts();
+                if (!active.length) {
+                    setupError.textContent = '사용할 코트를 1개 이상 선택하세요.';
+                    setupError.classList.remove('hidden');
+                    return;
+                }
+                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked:not(:disabled)'), box => ({
                     classId: Number(box.dataset.classId),
                     type: box.value,
                     gender: box.dataset.gender
@@ -426,10 +473,7 @@
                 }
                 setupError.classList.add('hidden');
                 selectedClasses = [...new Set(roster.map(team => team.classId))].sort((a,b) => a-b);
-                courts = buildCourts([
-                    {number: 1, gender: 'M'}, {number: 2, gender: 'M'},
-                    {number: 3, gender: 'F'}, {number: 4, gender: 'F'}
-                ]);
+                courts = active;
                 initializeTeams(roster);
                 if (autoInitial.checked) courts.forEach(court => createMatchForCourt(court.id, false, false));
 
@@ -509,6 +553,7 @@
                 
                 // Clear individual and all-team selections.
                 initSetup();
+                syncCourtToggles();
                 setupError.classList.add('hidden');
                 
                 resetModal.classList.add('hidden');
