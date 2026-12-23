@@ -22,7 +22,6 @@
         .exception-row label { display: flex; align-items: center; justify-content: center; gap: .2rem; min-height: 44px; font-size: .75rem; }
         .exception-row input { accent-color: #4338ca; }
         .exception-row label:has(input:disabled) { opacity: .45; }
-        #custom-venue[hidden] { display: none; }
         .exception-row[hidden], #exception-settings[hidden], #exception-rows[hidden] { display: none; }
         #app > header {
             flex-shrink: 0;
@@ -92,25 +91,34 @@
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
                 <section class="mb-6 rounded-xl border border-gray-200 p-3" aria-labelledby="court-setting-title">
-                    <h2 id="court-setting-title" class="text-lg font-bold mb-3 text-gray-800">경기장 및 코트 설정</h2>
-                    <label for="venue-select" class="block text-sm font-semibold text-gray-700 mb-1">경기장</label>
-                    <select id="venue-select" class="w-full min-h-11 rounded-lg border border-gray-300 bg-white px-3 mb-2 text-sm">
-                        <option>강당</option><option>운동장</option><option>체육관</option><option value="custom">직접 입력</option>
-                    </select>
-                    <input id="custom-venue" type="text" maxlength="30" aria-label="경기장 이름" placeholder="경기장 이름 입력" hidden class="w-full min-h-11 rounded-lg border border-gray-300 px-3 mb-3 text-sm">
-                    <div class="grid grid-cols-2 gap-2 mt-2">
-                        <label class="text-sm font-semibold text-blue-800">남자 코트 수
-                            <select id="male-courts" class="mt-1 w-full min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm">
-                                <option value="0">0개</option><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option><option value="4">4개</option>
+                    <h2 id="court-setting-title" class="text-lg font-bold mb-2 text-gray-800">사용할 코트 선택</h2>
+                    <p class="text-xs text-gray-500 mb-3">사용할 1~4코트의 부문을 선택하세요. 사용하지 않는 코트는 미사용으로 설정해요.</p>
+                    <div id="court-selection" class="grid grid-cols-2 gap-2">
+                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">1코트
+                            <select data-court-number="1" aria-label="1코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+                                <option value="">미사용</option><option value="M" selected>남자</option><option value="F">여자</option>
                             </select>
                         </label>
-                        <label class="text-sm font-semibold text-pink-800">여자 코트 수
-                            <select id="female-courts" class="mt-1 w-full min-h-11 rounded-lg border border-pink-200 bg-pink-50 px-3 text-sm">
-                                <option value="0">0개</option><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option><option value="4">4개</option>
+                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">2코트
+                            <select data-court-number="2" aria-label="2코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+                                <option value="">미사용</option><option value="M" selected>남자</option><option value="F">여자</option>
+                            </select>
+                        </label>
+                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">3코트
+                            <select data-court-number="3" aria-label="3코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+                                <option value="">미사용</option><option value="M">남자</option><option value="F" selected>여자</option>
+                            </select>
+                        </label>
+                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">4코트
+                            <select data-court-number="4" aria-label="4코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
+                                <option value="">미사용</option><option value="M">남자</option><option value="F" selected>여자</option>
                             </select>
                         </label>
                     </div>
-                    <p class="text-xs text-gray-500 mt-2">0개로 설정하면 해당 부문은 이번 대진에서 제외돼요.</p>
+                    <label class="flex items-center gap-2 mt-3 text-sm font-semibold">
+                        <input id="auto-initial" type="checkbox" class="w-4 h-4 accent-indigo-700"> 첫 대진 자동 배정
+                    </label>
+                    <p class="text-xs text-gray-500 mt-1">체크하지 않으면 각 코트에서 원하는 두 팀을 직접 선택해 시작해요.</p>
                 </section>
                 <h2 class="text-xl font-bold mb-2 text-gray-800">참가하는 반 선택</h2>
                 <p class="text-gray-600 text-sm mb-4">반을 고르면 남A·남B·여A·여B가 모두 참가해요.</p>
@@ -119,11 +127,6 @@
                     <span id="class-selection-summary" class="text-xs font-semibold text-indigo-800" aria-live="polite">0개 반 선택</span>
                     <button id="clear-classes" type="button" class="text-xs font-semibold text-gray-600 min-h-11 px-2">선택 해제</button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <input id="custom-classes" type="text" maxlength="150" aria-label="추가할 반 번호" placeholder="반 번호 입력 (예: 2, 5, 13)" class="min-w-0 flex-1 min-h-11 px-3 rounded-lg border border-gray-300 text-sm">
-                    <button id="add-classes" type="button" class="shrink-0 min-h-11 rounded-lg px-3 bg-indigo-50 text-indigo-800 text-sm font-bold">반 추가</button>
-                </div>
-                <p id="class-input-error" role="alert" class="hidden text-red-600 text-xs mt-1"></p>
                 <div id="exception-settings" hidden class="mt-4 rounded-xl border border-gray-200 px-3">
                     <button id="exception-toggle" type="button" aria-expanded="false" aria-controls="exception-rows" class="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-gray-700">
                         <span id="exception-title">빠지는 팀 설정</span><span id="exception-indicator" aria-hidden="true">+</span>
@@ -148,7 +151,7 @@
             <!-- Global Controls -->
             <div class="main-controls flex justify-between items-center mb-4">
                 <div><h2 class="text-xl font-black text-indigo-800 tracking-tight">🏐 코트별 경기 현황</h2>
-                <p id="active-venue-summary" class="text-xs mt-1 font-semibold text-gray-600 break-words"></p></div>
+                <p id="active-court-summary" class="text-xs mt-1 font-semibold text-gray-600 break-words"></p></div>
                 <div class="flex gap-1.5 sm:gap-2">
                     <button id="view-overall-btn" class="text-xs bg-teal-600 hover:bg-teal-700 text-white py-2 px-2 sm:px-3 rounded-lg font-bold shadow transition active:scale-95">
                         전체 대진표 📋
@@ -307,31 +310,26 @@
             let recordId = 0;
             let historyCourtId = null;
             let pendingWithdrawal = null;
+            let manualCourt = null;
             let globalTick = 0;
 
             let courts = [];
-            function buildCourts(maleCount, femaleCount) {
-                return [['M', '남자', 'blue', maleCount], ['F', '여자', 'pink', femaleCount]]
-                    .flatMap(([gender, label, theme, count]) => Array.from({ length: count }, (_, index) => ({
-                        id: gender + (index + 1), title: label + ' ' + (index + 1) + '코트',
-                        gender, theme, match: null, upcoming: null
-                    })));
+            function buildCourts(config) {
+                return config.filter(({gender}) => gender === 'M' || gender === 'F').map(({number,gender}) => ({
+                    id: 'C' + number, title: number + '코트 · ' + (gender === 'M' ? '남자' : '여자'),
+                    gender, theme: gender === 'M' ? 'blue' : 'pink', match: null, upcoming: null
+                }));
             }
 
             // --- DOM Elements ---
             const setupView = document.getElementById('setup-view');
             const mainView = document.getElementById('main-view');
             const classContainer = document.getElementById('class-selection-container');
-            const venueSelect = document.getElementById('venue-select');
-            const customVenue = document.getElementById('custom-venue');
-            const maleCourts = document.getElementById('male-courts');
-            const femaleCourts = document.getElementById('female-courts');
-            const customClasses = document.getElementById('custom-classes');
-            const addClasses = document.getElementById('add-classes');
+            const courtChoices = [...document.querySelectorAll('.court-choice')];
+            const autoInitial = document.getElementById('auto-initial');
             const clearClasses = document.getElementById('clear-classes');
-            const classInputError = document.getElementById('class-input-error');
             const classSelectionSummary = document.getElementById('class-selection-summary');
-            const activeVenueSummary = document.getElementById('active-venue-summary');
+            const activeCourtSummary = document.getElementById('active-court-summary');
             const exceptionSettings = document.getElementById('exception-settings');
             const exceptionToggle = document.getElementById('exception-toggle');
             const exceptionRows = document.getElementById('exception-rows');
@@ -398,17 +396,16 @@
                 classContainer.innerHTML = '';
                 exceptionList.innerHTML = '';
                 for (let i = 1; i <= 12; i++) addClassOption(i);
-                customClasses.value = '';
-                classInputError.classList.add('hidden');
                 setExceptionsOpen(false);
                 syncExceptions();
             }
 
+            function selectedCourtConfig() {
+                return courtChoices.map(control => ({number: Number(control.dataset.courtNumber), gender: control.value}));
+            }
             function syncCourtOptions() {
-                customVenue.hidden = venueSelect.value !== 'custom';
-                exceptionList.querySelectorAll('.team-checkbox').forEach(box => {
-                    box.disabled = box.dataset.gender === 'M' ? Number(maleCourts.value) === 0 : Number(femaleCourts.value) === 0;
-                });
+                const genders = new Set(selectedCourtConfig().map(({gender}) => gender));
+                exceptionList.querySelectorAll('.team-checkbox').forEach(box => { box.disabled = !genders.has(box.dataset.gender); });
                 syncExceptions();
                 setupError.classList.add('hidden');
             }
@@ -434,37 +431,8 @@
             initSetup();
             syncCourtOptions();
 
-            function addRequestedClasses() {
-                const input = customClasses.value.trim();
-                const tokens = input.split(/[\s,，]+/).filter(Boolean);
-                if (!tokens.length || tokens.some(token => !/^\d{1,2}반?$/.test(token) || Number(token.replace('반', '')) < 1)) {
-                    classInputError.textContent = '1~99 사이의 반 번호를 쉼표나 공백으로 구분해 입력하세요.';
-                    classInputError.classList.remove('hidden');
-                    return;
-                }
-                const numbers = [...new Set(tokens.map(token => Number(token.replace('반', ''))))].sort((a,b) => a-b);
-                numbers.forEach(number => {
-                    addClassOption(number);
-                    const box = classContainer.querySelector('.class-checkbox[value="' + number + '"]');
-                    if (!box.checked) setClassSelected(box, true);
-                });
-                // Keep cards and exception rows in numerical order.
-                [...classContainer.children].sort((a,b) => Number(a.querySelector('input').value) - Number(b.querySelector('input').value))
-                    .forEach(label => classContainer.appendChild(label));
-                [...exceptionList.children].sort((a,b) => Number(a.id.replace('exception-', '')) - Number(b.id.replace('exception-', '')))
-                    .forEach(row => exceptionList.appendChild(row));
-                customClasses.value = '';
-                classInputError.classList.add('hidden');
-                syncCourtOptions();
-            }
-
             // --- Event Listeners ---
-            [venueSelect, maleCourts, femaleCourts].forEach(control => control.addEventListener('change', syncCourtOptions));
-            customVenue.addEventListener('input', () => setupError.classList.add('hidden'));
-            addClasses.addEventListener('click', addRequestedClasses);
-            customClasses.addEventListener('keydown', event => {
-                if (event.key === 'Enter') { event.preventDefault(); addRequestedClasses(); }
-            });
+            courtChoices.forEach(control => control.addEventListener('change', syncCourtOptions));
             clearClasses.addEventListener('click', () => {
                 classContainer.querySelectorAll('.class-checkbox:checked').forEach(box => setClassSelected(box, false));
                 syncExceptions();
@@ -486,11 +454,9 @@
             });
 
             startBtn.addEventListener('click', () => {
-                const maleCount = Number(maleCourts.value);
-                const femaleCount = Number(femaleCourts.value);
-                const venue = venueSelect.value === 'custom' ? customVenue.value.trim() : venueSelect.value;
-                if (!venue || (!maleCount && !femaleCount)) {
-                    setupError.textContent = !venue ? '경기장 이름을 입력하세요.' : '사용할 코트를 1개 이상 선택하세요.';
+                const activeCourts = buildCourts(selectedCourtConfig());
+                if (!activeCourts.length) {
+                    setupError.textContent = '사용할 코트를 1개 이상 선택하세요.';
                     setupError.classList.remove('hidden');
                     return;
                 }
@@ -508,11 +474,10 @@
                 }
                 setupError.classList.add('hidden');
                 selectedClasses = [...new Set(roster.map(team => team.classId))].sort((a,b) => a-b);
-                courts = buildCourts(maleCount, femaleCount);
-                activeVenueSummary.textContent = venue + ' · 남자 ' + maleCount + '코트 · 여자 ' + femaleCount + '코트';
+                courts = activeCourts;
+                activeCourtSummary.textContent = courts.map(court => court.title).join(' / ');
                 initializeTeams(roster);
-                // Start with one current matchup on each eligible court. Do not reserve next games yet.
-                courts.forEach(court => createMatchForCourt(court.id, false, false));
+                if (autoInitial.checked) courts.forEach(court => createMatchForCourt(court.id, false, false));
 
                 setupView.classList.add('hidden');
                 mainView.classList.remove('hidden');
@@ -584,6 +549,7 @@
                 recordId = 0;
                 historyCourtId = null;
                 pendingWithdrawal = null;
+                manualCourt = null;
                 globalTick = 0;
                 courts = [];
                 
@@ -608,6 +574,7 @@
                 const button = target.closest('button[data-action]');
                 if (!button) return;
                 const action = button.dataset.action;
+                if (action === 'manual-confirm') { confirmManualMatch(); return; }
                 if (action === 'reopen') {
                     const record = completedMatches.find(m => m.id === Number(button.dataset.recordId) && m.courtId === historyCourtId);
                     if (!record || reopenBlocker(record)) { renderCourtHistory(); return; }
@@ -645,6 +612,11 @@
 
             // Handle dynamically generated court buttons
             courtsContainer.addEventListener('click', (e) => {
+                const manualBtn = e.target.closest('.manual-match-btn');
+                if (manualBtn) {
+                    openManualMatch(manualBtn.dataset.courtId, manualBtn.dataset.upcoming === 'true');
+                    return;
+                }
                 const historyBtn = e.target.closest('.court-history-btn');
                 if (historyBtn) {
                     historyCourtId = historyBtn.dataset.courtId;
@@ -690,6 +662,66 @@
             }
 
             function teamName(team) { return `${team.classId}반 ${team.type}`; }
+
+            function openManualMatch(courtId, isUpcoming) {
+                const court = courts.find(c => c.id === courtId);
+                if (!court || (isUpcoming ? court.upcoming || !court.match : court.match || court.upcoming)) return;
+                manualCourt = { courtId, isUpcoming };
+                historyCourtId = null;
+                pendingWithdrawal = null;
+                const available = teams.filter(team => team.gender === court.gender && team.status === 'waiting');
+                toolsTitle.textContent = court.title + (isUpcoming ? ' 다음 경기 직접 선택' : ' 대진 직접 선택');
+                toolsNotice.textContent = '선택한 반의 대기 중인 팀 중 서로 다른 두 반을 고르세요.';
+                if (!hasCrossClassPair(available, court.gender)) {
+                    toolsBody.innerHTML = '<p class="text-sm text-gray-600">서로 다른 반의 대기 팀이 두 팀 이상 필요합니다.</p>';
+                } else {
+                    const options = available.map(team => `<option value="${team.id}">${teamName(team)}</option>`).join('');
+                    toolsBody.innerHTML = `
+                        <label class="block text-sm font-semibold mb-1" for="manual-team-a">첫 번째 팀</label>
+                        <select id="manual-team-a" class="w-full min-h-12 rounded-lg border border-gray-300 bg-white px-3 mb-3">
+                            <option value="">팀 선택</option>${options}
+                        </select>
+                        <p class="text-center text-xs font-black text-indigo-700 mb-2">VS</p>
+                        <label class="block text-sm font-semibold mb-1" for="manual-team-b">두 번째 팀</label>
+                        <select id="manual-team-b" class="w-full min-h-12 rounded-lg border border-gray-300 bg-white px-3 mb-3">
+                            <option value="">팀 선택</option>${options}
+                        </select>
+                        <p id="manual-error" role="alert" class="hidden text-sm text-red-700 mb-2"></p>
+                        <button type="button" data-action="manual-confirm" class="w-full min-h-12 rounded-xl bg-indigo-700 text-white font-bold">${isUpcoming ? '다음 경기 확정' : '경기 시작'}</button>`;
+                    const a = document.getElementById('manual-team-a');
+                    const b = document.getElementById('manual-team-b');
+                    function filterOpponents(changed, other) {
+                        const selected = available.find(t => t.id === changed.value);
+                        for (const option of other.options) {
+                            option.disabled = !!selected && !!option.value && available.find(t => t.id === option.value)?.classId === selected.classId;
+                        }
+                        if (other.selectedOptions[0]?.disabled) other.value = '';
+                        document.getElementById('manual-error').classList.add('hidden');
+                    }
+                    a.addEventListener('change', () => filterOpponents(a,b));
+                    b.addEventListener('change', () => filterOpponents(b,a));
+                }
+                toolsModal.showModal();
+            }
+
+            function confirmManualMatch() {
+                if (!manualCourt) return;
+                const court = courts.find(c => c.id === manualCourt.courtId);
+                const firstId = document.getElementById('manual-team-a')?.value;
+                const secondId = document.getElementById('manual-team-b')?.value;
+                const pair = [firstId, secondId].map(id => teams.find(t => t.id === id));
+                if (!assignPairToCourt(court, pair, manualCourt.isUpcoming)) {
+                    const error = document.getElementById('manual-error');
+                    if (error) {
+                        error.textContent = '서로 다른 반의 대기 팀 두 팀을 선택하세요.';
+                        error.classList.remove('hidden');
+                    }
+                    return;
+                }
+                manualCourt = null;
+                toolsModal.close();
+                renderMatchState();
+            }
 
             function renderTeamManager() {
                 toolsTitle.textContent = '참가팀 관리';
@@ -794,9 +826,15 @@
                     return false;
                 }
 
-                // Update state
-                const [tA, tB] = bestPair;
-                
+                return assignPairToCourt(court, bestPair, isUpcoming);
+            }
+
+            function assignPairToCourt(court, pair, isUpcoming) {
+                if (!court || (isUpcoming ? court.upcoming : court.match || court.upcoming)) return false;
+                const [tA, tB] = pair;
+                if (!tA || !tB || tA.id === tB.id || tA.classId === tB.classId ||
+                    tA.gender !== court.gender || tB.gender !== court.gender ||
+                    tA.status !== 'waiting' || tB.status !== 'waiting') return false;
                 if (isUpcoming) {
                     tA.status = 'scheduled';
                     tB.status = 'scheduled';
@@ -998,9 +1036,10 @@
                         contentHtml += `
                             <div class="flex-1 flex flex-col items-center justify-center p-6 m-2 bg-white bg-opacity-60 rounded-xl border border-dashed ${themeColors.border}">
                                 <span class="text-gray-500 text-sm font-medium text-center ${canPlayCategory ? 'mb-3' : ''}">${canPlayCategory ? '코트가 비어있습니다' : '이 부문에 참가한 다른 반 팀이 부족합니다.'}</span>
-                                ${canPlayCategory ? `<button data-court-id="${court.id}" class="create-match-btn ${themeColors.btn} text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition transform active:scale-95">
-                                    새 대진 짜기 🎲
-                                </button>` : ''}
+                                ${canPlayCategory ? `<div class="flex flex-wrap justify-center gap-2">
+                                    <button type="button" data-court-id="${court.id}" data-upcoming="false" class="manual-match-btn ${themeColors.btn} text-white px-4 py-2.5 rounded-xl font-bold text-sm">직접 대진 선택</button>
+                                    <button type="button" data-court-id="${court.id}" class="create-match-btn bg-white border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl font-bold text-sm">자동 배정 🎲</button>
+                                </div>` : ''}
                             </div>
                         `;
                     }
@@ -1022,10 +1061,9 @@
                             `;
                         } else {
                             contentHtml += `
-                                <div class="bg-white border-t ${themeColors.border} p-2 flex justify-center">
-                                    <button data-court-id="${court.id}" class="schedule-match-btn text-xs ${themeColors.text} font-bold hover:bg-${isBlue?'blue':'pink'}-50 py-1.5 px-4 rounded-lg flex items-center transition">
-                                        + 다음 경기 미리 짜기 📅
-                                    </button>
+                                <div class="bg-white border-t ${themeColors.border} p-2 flex flex-wrap justify-center gap-2">
+                                    <button type="button" data-court-id="${court.id}" data-upcoming="true" class="manual-match-btn text-xs ${themeColors.text} font-bold py-2 px-3 rounded-lg border ${themeColors.border}">다음 경기 직접 선택</button>
+                                    <button type="button" data-court-id="${court.id}" class="schedule-match-btn text-xs text-gray-700 font-bold py-2 px-3 rounded-lg border border-gray-200">다음 경기 자동 배정</button>
                                 </div>
                             `;
                         }
