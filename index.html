@@ -28,11 +28,11 @@
         .court-map-row { position:relative; }
         .court-map-option { display:block; position:relative; cursor:pointer; }
         .court-gender-pick { position:absolute; z-index:2; left:52%; right:4%; top:50%; transform:translateY(-50%); display:flex; justify-content:center; gap:.25rem; }
-        .court-gender-button { flex:1; min-height:44px; max-width:62px; padding:0 .1rem; font-size:.75rem; font-weight:800; border:1px solid #64748b; border-radius:.45rem; color:#cbd5e1; background:#39465a; }
+        .court-gender-button { flex:1; min-width:44px; min-height:44px; max-width:68px; padding:0 .1rem; font-size:.75rem; font-weight:800; border:1px solid #64748b; border-radius:.45rem; color:#cbd5e1; background:#39465a; }
         .court-gender-button[aria-pressed="true"] { background:#65758a; border-color:#a5b4c5; color:white; }
-        .court-map-row:has(.court-toggle:checked) .court-gender-button { background:#edfcc7; color:#235237; border-color:#79a35e; }
-        .court-map-row:has(.court-toggle:checked) .court-gender-button[data-gender="M"][aria-pressed="true"] { background:#155e9b; color:white; border-color:#155e9b; }
-        .court-map-row:has(.court-toggle:checked) .court-gender-button[data-gender="F"][aria-pressed="true"] { background:#a61d5b; color:white; border-color:#a61d5b; }
+        .court-map-row.is-active .court-gender-button { background:#edfcc7; color:#235237; border-color:#79a35e; }
+        .court-map-row.is-active .court-gender-button[data-gender="M"][aria-pressed="true"] { background:#155e9b; color:white; border-color:#155e9b; }
+        .court-map-row.is-active .court-gender-button[data-gender="F"][aria-pressed="true"] { background:#a61d5b; color:white; border-color:#a61d5b; }
         .court-gender-button:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px; }
         .court-map-option > input { position:absolute; opacity:0; width:1px; height:1px; }
         .court-drawing {
@@ -80,7 +80,7 @@
         #app > header > p { grid-column: 1; }
         #fullscreen-btn {
             grid-column: 2;
-            grid-row: 1 / 3;
+            grid-row: 1;
             min-width: 44px;
             min-height: 44px;
             padding: 0.5rem;
@@ -131,7 +131,6 @@
         <!-- Header -->
         <header class="bg-indigo-600 text-white p-4 text-center shadow-md">
             <h1 class="app-header-title text-2xl font-black tracking-tight">🏐 빅발리볼 대진표</h1>
-            <p class="text-indigo-200 text-sm mt-1 font-medium">(15점 단판)</p>
             <button id="fullscreen-btn" type="button" aria-label="전체화면 켜기" aria-pressed="false" title="전체화면 켜기">전체화면</button>
         </header>
 
@@ -143,7 +142,7 @@
                     <div class="gym-diagram" aria-label="무대 기준 강당 코트 배치도">
                         <div class="gym-far-end">강당 안쪽</div>
                         <div id="court-toggles" class="court-map">
-                            <div class="court-map-row">
+                            <div class="court-map-row is-active">
                                 <label class="court-map-option">
                                     <input type="checkbox" class="court-toggle" value="4" data-gender="F" aria-label="4코트 (여자)" checked>
                                     <span class="court-drawing">
@@ -162,7 +161,7 @@
                                     <button type="button" class="court-gender-button" data-court="4" data-gender="F" aria-label="4코트 여자" aria-pressed="true">여자</button>
                                 </div>
                             </div>
-                            <div class="court-map-row">
+                            <div class="court-map-row is-active">
                                 <label class="court-map-option">
                                     <input type="checkbox" class="court-toggle" value="3" data-gender="F" aria-label="3코트 (여자)" checked>
                                     <span class="court-drawing">
@@ -181,7 +180,7 @@
                                     <button type="button" class="court-gender-button" data-court="3" data-gender="F" aria-label="3코트 여자" aria-pressed="true">여자</button>
                                 </div>
                             </div>
-                            <div class="court-map-row">
+                            <div class="court-map-row is-active">
                                 <label class="court-map-option">
                                     <input type="checkbox" class="court-toggle" value="2" data-gender="M" aria-label="2코트 (남자)" checked>
                                     <span class="court-drawing">
@@ -200,7 +199,7 @@
                                     <button type="button" class="court-gender-button" data-court="2" data-gender="F" aria-label="2코트 여자" aria-pressed="false">여자</button>
                                 </div>
                             </div>
-                            <div class="court-map-row">
+                            <div class="court-map-row is-active">
                                 <label class="court-map-option">
                                     <input type="checkbox" class="court-toggle" value="1" data-gender="M" aria-label="1코트 (남자)" checked>
                                     <span class="court-drawing">
@@ -513,6 +512,7 @@
             }
             function syncCourtToggles() {
                 const active = selectedCourts();
+                courtToggles.forEach(box => box.closest('.court-map-row')?.classList.toggle('is-active', box.checked));
                 const genders = new Set(active.map(court => court.gender));
                 courtCountSummary.textContent = active.length + '개 코트 사용';
                 exceptionList.querySelectorAll('.team-checkbox').forEach(box => { box.disabled = !genders.has(box.dataset.gender); });
