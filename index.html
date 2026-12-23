@@ -90,36 +90,6 @@
 
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
-                <section class="mb-6 rounded-xl border border-gray-200 p-3" aria-labelledby="court-setting-title">
-                    <h2 id="court-setting-title" class="text-lg font-bold mb-2 text-gray-800">사용할 코트 선택</h2>
-                    <p class="text-xs text-gray-500 mb-3">사용할 1~4코트의 부문을 선택하세요. 사용하지 않는 코트는 미사용으로 설정해요.</p>
-                    <div id="court-selection" class="grid grid-cols-2 gap-2">
-                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">1코트
-                            <select data-court-number="1" aria-label="1코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
-                                <option value="">미사용</option><option value="M" selected>남자</option><option value="F">여자</option>
-                            </select>
-                        </label>
-                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">2코트
-                            <select data-court-number="2" aria-label="2코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
-                                <option value="">미사용</option><option value="M" selected>남자</option><option value="F">여자</option>
-                            </select>
-                        </label>
-                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">3코트
-                            <select data-court-number="3" aria-label="3코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
-                                <option value="">미사용</option><option value="M">남자</option><option value="F" selected>여자</option>
-                            </select>
-                        </label>
-                        <label class="rounded-lg border border-gray-200 p-2 text-sm font-bold text-gray-700">4코트
-                            <select data-court-number="4" aria-label="4코트" class="court-choice mt-1 w-full min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm">
-                                <option value="">미사용</option><option value="M">남자</option><option value="F" selected>여자</option>
-                            </select>
-                        </label>
-                    </div>
-                    <label class="flex items-center gap-2 mt-3 text-sm font-semibold">
-                        <input id="auto-initial" type="checkbox" class="w-4 h-4 accent-indigo-700"> 첫 대진 자동 배정
-                    </label>
-                    <p class="text-xs text-gray-500 mt-1">체크하지 않으면 각 코트에서 원하는 두 팀을 직접 선택해 시작해요.</p>
-                </section>
                 <h2 class="text-xl font-bold mb-2 text-gray-800">참가하는 반 선택</h2>
                 <p class="text-gray-600 text-sm mb-4">반을 고르면 남A·남B·여A·여B가 모두 참가해요.</p>
                 <div class="class-grid" id="class-selection-container"></div>
@@ -139,6 +109,9 @@
             </div>
             
             <div class="mt-auto">
+                <label class="flex items-center gap-2 mb-3 text-sm font-semibold">
+                    <input id="auto-initial" type="checkbox" class="w-4 h-4 accent-indigo-700"> 첫 대진 자동 배정
+                </label>
                 <div id="setup-error" role="alert" class="text-red-600 text-sm font-bold mb-2 text-center hidden"></div>
                 <button id="start-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition transform active:scale-95 text-lg">
                     대진표 생성 시작 🚀
@@ -150,8 +123,7 @@
             
             <!-- Global Controls -->
             <div class="main-controls flex justify-between items-center mb-4">
-                <div><h2 class="text-xl font-black text-indigo-800 tracking-tight">🏐 코트별 경기 현황</h2>
-                <p id="active-court-summary" class="text-xs mt-1 font-semibold text-gray-600 break-words"></p></div>
+                <h2 class="text-xl font-black text-indigo-800 tracking-tight">🏐 코트별 경기 현황</h2>
                 <div class="flex gap-1.5 sm:gap-2">
                     <button id="view-overall-btn" class="text-xs bg-teal-600 hover:bg-teal-700 text-white py-2 px-2 sm:px-3 rounded-lg font-bold shadow transition active:scale-95">
                         전체 대진표 📋
@@ -325,11 +297,9 @@
             const setupView = document.getElementById('setup-view');
             const mainView = document.getElementById('main-view');
             const classContainer = document.getElementById('class-selection-container');
-            const courtChoices = [...document.querySelectorAll('.court-choice')];
             const autoInitial = document.getElementById('auto-initial');
             const clearClasses = document.getElementById('clear-classes');
             const classSelectionSummary = document.getElementById('class-selection-summary');
-            const activeCourtSummary = document.getElementById('active-court-summary');
             const exceptionSettings = document.getElementById('exception-settings');
             const exceptionToggle = document.getElementById('exception-toggle');
             const exceptionRows = document.getElementById('exception-rows');
@@ -400,16 +370,6 @@
                 syncExceptions();
             }
 
-            function selectedCourtConfig() {
-                return courtChoices.map(control => ({number: Number(control.dataset.courtNumber), gender: control.value}));
-            }
-            function syncCourtOptions() {
-                const genders = new Set(selectedCourtConfig().map(({gender}) => gender));
-                exceptionList.querySelectorAll('.team-checkbox').forEach(box => { box.disabled = !genders.has(box.dataset.gender); });
-                syncExceptions();
-                setupError.classList.add('hidden');
-            }
-
             function syncExceptions() {
                 const classes = [...classContainer.querySelectorAll('.class-checkbox:checked')];
                 let changes = 0;
@@ -429,10 +389,8 @@
             }
 
             initSetup();
-            syncCourtOptions();
 
             // --- Event Listeners ---
-            courtChoices.forEach(control => control.addEventListener('change', syncCourtOptions));
             clearClasses.addEventListener('click', () => {
                 classContainer.querySelectorAll('.class-checkbox:checked').forEach(box => setClassSelected(box, false));
                 syncExceptions();
@@ -454,13 +412,7 @@
             });
 
             startBtn.addEventListener('click', () => {
-                const activeCourts = buildCourts(selectedCourtConfig());
-                if (!activeCourts.length) {
-                    setupError.textContent = '사용할 코트를 1개 이상 선택하세요.';
-                    setupError.classList.remove('hidden');
-                    return;
-                }
-                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked:not(:disabled)'), box => ({
+                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked'), box => ({
                     classId: Number(box.dataset.classId),
                     type: box.value,
                     gender: box.dataset.gender
@@ -474,8 +426,10 @@
                 }
                 setupError.classList.add('hidden');
                 selectedClasses = [...new Set(roster.map(team => team.classId))].sort((a,b) => a-b);
-                courts = activeCourts;
-                activeCourtSummary.textContent = courts.map(court => court.title).join(' / ');
+                courts = buildCourts([
+                    {number: 1, gender: 'M'}, {number: 2, gender: 'M'},
+                    {number: 3, gender: 'F'}, {number: 4, gender: 'F'}
+                ]);
                 initializeTeams(roster);
                 if (autoInitial.checked) courts.forEach(court => createMatchForCourt(court.id, false, false));
 
@@ -555,7 +509,6 @@
                 
                 // Clear individual and all-team selections.
                 initSetup();
-                syncCourtOptions();
                 setupError.classList.add('hidden');
                 
                 resetModal.classList.add('hidden');
