@@ -18,6 +18,45 @@
         .class-option > input:checked + span { border-color: #4338ca; color: #3730a3; background: #eef2ff; }
         .class-option > input:focus-visible + span { outline: 2px solid #4338ca; outline-offset: 2px; }
         .class-option small { color: #4338ca; font-size: .7rem; }
+        .gym-diagram {
+            background: repeating-linear-gradient(90deg, #e5ceab 0, #e5ceab 13px, #dec3a0 13px, #dec3a0 14px);
+            border: 1px solid #b49b78; border-radius: 1rem; padding: .55rem .7rem .6rem;
+            box-shadow: inset 0 0 0 3px rgba(255,255,255,.35);
+        }
+        .gym-far-end { text-align:center; font-size:.68rem; font-weight:700; color:#684b31; margin:0 0 .4rem; letter-spacing:.04em; }
+        .court-map { display:grid; gap:.35rem; }
+        .court-map-option { display:block; position:relative; cursor:pointer; }
+        .court-map-option > input { position:absolute; opacity:0; width:1px; height:1px; }
+        .court-drawing {
+            position:relative; display:grid; grid-template-columns:1fr 1fr; align-items:center;
+            min-height:60px; border:2px solid #334155; border-radius:.55rem; overflow:hidden;
+            color:#cbd5e1; background:#293548; transition:background .15s,border-color .15s,color .15s;
+        }
+        .court-drawing svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+        .court-line { stroke:#718096; stroke-width:1.5; fill:none; }
+        .attack-line { opacity:.58; }
+        .court-net { stroke:#8494a7; stroke-width:2.5; stroke-dasharray:3 2; fill:none; }
+        .net-post { fill:#94a3b8; }
+        .court-number,.court-info { position:relative; z-index:1; pointer-events:none; text-align:center; justify-self:center; }
+        .court-number { font-size:1.15rem; font-weight:900; padding:.1rem .45rem; border-radius:.4rem; background:#293548; }
+        .court-info { display:flex; align-items:center; gap:.35rem; font-size:.75rem; font-weight:700; background:#293548; padding:.12rem .35rem; border-radius:.4rem; }
+        .court-status-on,.court-status-off { border-radius:.3rem; padding:.15rem .3rem; font-size:.7rem; font-weight:800; }
+        .court-status-on { display:none; }
+        .court-status-off { background:#475569; color:#e2e8f0; }
+        .court-map-option > input:checked + .court-drawing {
+            background:#d9f99d; color:#17482d; border-color:#478944;
+            box-shadow:0 1px 4px #387a3a44;
+        }
+        .court-map-option > input:checked + .court-drawing .court-line { stroke:#4d914a; }
+        .court-map-option > input:checked + .court-drawing .court-net { stroke:#215d39; }
+        .court-map-option > input:checked + .court-drawing .net-post { fill:#215d39; }
+        .court-map-option > input:checked + .court-drawing .court-number,
+        .court-map-option > input:checked + .court-drawing .court-info { background:#d9f99d; }
+        .court-map-option > input:checked + .court-drawing .court-status-on { display:inline-block; background:#17613a; color:white; }
+        .court-map-option > input:checked + .court-drawing .court-status-off { display:none; }
+        .court-map-option > input:focus-visible + .court-drawing { outline:3px solid #1d4ed8; outline-offset:2px; }
+        .gym-stage { display:flex; justify-content:center; align-items:center; gap:.4rem; margin-top:.5rem; border:1px solid #674633; background:#8d6045; color:#fff; border-radius:.45rem; font-size:.82rem; font-weight:800; min-height:26px; }
+        .gym-stage span { color:#fde68a; font-size:.65rem; }
         .exception-row { display: grid; grid-template-columns: 2.35rem repeat(4, minmax(0, 1fr)); gap: .25rem; align-items: center; }
         .exception-row label { display: flex; align-items: center; justify-content: center; gap: .2rem; min-height: 44px; font-size: .75rem; }
         .exception-row input { accent-color: #4338ca; }
@@ -92,24 +131,68 @@
             <div class="mb-6">
                 <div class="mb-5">
                     <h2 class="text-lg font-bold mb-1 text-gray-800">사용할 코트</h2>
-                    <p class="text-xs text-gray-500 mb-2">사용할 코트만 선택하세요.</p>
-                    <div id="court-toggles" class="class-grid">
-                        <label class="class-option">
-                            <input type="checkbox" class="court-toggle" value="1" aria-label="1코트 (남자)" checked>
-                            <span class="flex-col text-sm">1코트 <small>남자</small></span>
-                        </label>
-                        <label class="class-option">
-                            <input type="checkbox" class="court-toggle" value="2" aria-label="2코트 (남자)" checked>
-                            <span class="flex-col text-sm">2코트 <small>남자</small></span>
-                        </label>
-                        <label class="class-option">
-                            <input type="checkbox" class="court-toggle" value="3" aria-label="3코트 (여자)" checked>
-                            <span class="flex-col text-sm">3코트 <small>여자</small></span>
-                        </label>
-                        <label class="class-option">
-                            <input type="checkbox" class="court-toggle" value="4" aria-label="4코트 (여자)" checked>
-                            <span class="flex-col text-sm">4코트 <small>여자</small></span>
-                        </label>
+                    <p class="text-xs text-gray-500 mb-2">무대에서 가까운 1코트부터 순서대로 표시했어요. 코트 그림을 눌러 선택하세요.</p>
+                    <div class="gym-diagram" aria-label="무대 기준 강당 코트 배치도">
+                        <div class="gym-far-end">강당 안쪽</div>
+                        <div id="court-toggles" class="court-map">
+                            <label class="court-map-option">
+                                <input type="checkbox" class="court-toggle" value="4" aria-label="4코트 (여자)" checked>
+                                <span class="court-drawing">
+                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                        <path d="M160 1 V63" class="court-net"/>
+                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                    </svg>
+                                    <span class="court-number">4코트</span>
+                                    <span class="court-info"><span class="court-category">여자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                </span>
+                            </label>
+                            <label class="court-map-option">
+                                <input type="checkbox" class="court-toggle" value="3" aria-label="3코트 (여자)" checked>
+                                <span class="court-drawing">
+                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                        <path d="M160 1 V63" class="court-net"/>
+                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                    </svg>
+                                    <span class="court-number">3코트</span>
+                                    <span class="court-info"><span class="court-category">여자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                </span>
+                            </label>
+                            <label class="court-map-option">
+                                <input type="checkbox" class="court-toggle" value="2" aria-label="2코트 (남자)" checked>
+                                <span class="court-drawing">
+                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                        <path d="M160 1 V63" class="court-net"/>
+                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                    </svg>
+                                    <span class="court-number">2코트</span>
+                                    <span class="court-info"><span class="court-category">남자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                </span>
+                            </label>
+                            <label class="court-map-option">
+                                <input type="checkbox" class="court-toggle" value="1" aria-label="1코트 (남자)" checked>
+                                <span class="court-drawing">
+                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                        <path d="M160 1 V63" class="court-net"/>
+                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                    </svg>
+                                    <span class="court-number">1코트</span>
+                                    <span class="court-info"><span class="court-category">남자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="gym-stage"><span>▲</span> 무대 · 현재 위치</div>
                     </div>
                     <p id="court-count-summary" class="text-xs text-indigo-800 font-semibold mt-2" aria-live="polite">4개 코트 사용</p>
                 </div>
@@ -396,7 +479,7 @@
             }
 
             function selectedCourts() {
-                return buildCourts(courtToggles.filter(box => box.checked).map(box => ({
+                return buildCourts(courtToggles.filter(box => box.checked).sort((a,b) => Number(a.value) - Number(b.value)).map(box => ({
                     number: Number(box.value), gender: Number(box.value) <= 2 ? 'M' : 'F'
                 })));
             }
