@@ -21,6 +21,8 @@
         .exception-row { display: grid; grid-template-columns: 2.35rem repeat(4, minmax(0, 1fr)); gap: .25rem; align-items: center; }
         .exception-row label { display: flex; align-items: center; justify-content: center; gap: .2rem; min-height: 44px; font-size: .75rem; }
         .exception-row input { accent-color: #4338ca; }
+        .exception-row label:has(input:disabled) { opacity: .45; }
+        #custom-venue[hidden] { display: none; }
         .exception-row[hidden], #exception-settings[hidden], #exception-rows[hidden] { display: none; }
         #app > header {
             flex-shrink: 0;
@@ -89,9 +91,39 @@
 
         <main id="setup-view" class="flex-1 p-5 flex flex-col">
             <div class="mb-6">
+                <section class="mb-6 rounded-xl border border-gray-200 p-3" aria-labelledby="court-setting-title">
+                    <h2 id="court-setting-title" class="text-lg font-bold mb-3 text-gray-800">경기장 및 코트 설정</h2>
+                    <label for="venue-select" class="block text-sm font-semibold text-gray-700 mb-1">경기장</label>
+                    <select id="venue-select" class="w-full min-h-11 rounded-lg border border-gray-300 bg-white px-3 mb-2 text-sm">
+                        <option>강당</option><option>운동장</option><option>체육관</option><option value="custom">직접 입력</option>
+                    </select>
+                    <input id="custom-venue" type="text" maxlength="30" aria-label="경기장 이름" placeholder="경기장 이름 입력" hidden class="w-full min-h-11 rounded-lg border border-gray-300 px-3 mb-3 text-sm">
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <label class="text-sm font-semibold text-blue-800">남자 코트 수
+                            <select id="male-courts" class="mt-1 w-full min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-3 text-sm">
+                                <option value="0">0개</option><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option><option value="4">4개</option>
+                            </select>
+                        </label>
+                        <label class="text-sm font-semibold text-pink-800">여자 코트 수
+                            <select id="female-courts" class="mt-1 w-full min-h-11 rounded-lg border border-pink-200 bg-pink-50 px-3 text-sm">
+                                <option value="0">0개</option><option value="1">1개</option><option value="2" selected>2개</option><option value="3">3개</option><option value="4">4개</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2">0개로 설정하면 해당 부문은 이번 대진에서 제외돼요.</p>
+                </section>
                 <h2 class="text-xl font-bold mb-2 text-gray-800">참가하는 반 선택</h2>
                 <p class="text-gray-600 text-sm mb-4">반을 고르면 남A·남B·여A·여B가 모두 참가해요.</p>
                 <div class="class-grid" id="class-selection-container"></div>
+                <div class="flex items-center justify-between mt-2">
+                    <span id="class-selection-summary" class="text-xs font-semibold text-indigo-800" aria-live="polite">0개 반 선택</span>
+                    <button id="clear-classes" type="button" class="text-xs font-semibold text-gray-600 min-h-11 px-2">선택 해제</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="custom-classes" type="text" maxlength="150" aria-label="추가할 반 번호" placeholder="반 번호 입력 (예: 2, 5, 13)" class="min-w-0 flex-1 min-h-11 px-3 rounded-lg border border-gray-300 text-sm">
+                    <button id="add-classes" type="button" class="shrink-0 min-h-11 rounded-lg px-3 bg-indigo-50 text-indigo-800 text-sm font-bold">반 추가</button>
+                </div>
+                <p id="class-input-error" role="alert" class="hidden text-red-600 text-xs mt-1"></p>
                 <div id="exception-settings" hidden class="mt-4 rounded-xl border border-gray-200 px-3">
                     <button id="exception-toggle" type="button" aria-expanded="false" aria-controls="exception-rows" class="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-semibold text-gray-700">
                         <span id="exception-title">빠지는 팀 설정</span><span id="exception-indicator" aria-hidden="true">+</span>
@@ -115,7 +147,8 @@
             
             <!-- Global Controls -->
             <div class="main-controls flex justify-between items-center mb-4">
-                <h2 class="text-xl font-black text-indigo-800 tracking-tight">🏐 코트별 경기 현황</h2>
+                <div><h2 class="text-xl font-black text-indigo-800 tracking-tight">🏐 코트별 경기 현황</h2>
+                <p id="active-venue-summary" class="text-xs mt-1 font-semibold text-gray-600 break-words"></p></div>
                 <div class="flex gap-1.5 sm:gap-2">
                     <button id="view-overall-btn" class="text-xs bg-teal-600 hover:bg-teal-700 text-white py-2 px-2 sm:px-3 rounded-lg font-bold shadow transition active:scale-95">
                         전체 대진표 📋
@@ -276,17 +309,29 @@
             let pendingWithdrawal = null;
             let globalTick = 0;
 
-            let courts = [
-                { id: 'M1', title: '남자 1코트', gender: 'M', theme: 'blue', match: null, upcoming: null },
-                { id: 'M2', title: '남자 2코트', gender: 'M', theme: 'blue', match: null, upcoming: null },
-                { id: 'F1', title: '여자 1코트', gender: 'F', theme: 'pink', match: null, upcoming: null },
-                { id: 'F2', title: '여자 2코트', gender: 'F', theme: 'pink', match: null, upcoming: null }
-            ];
+            let courts = [];
+            function buildCourts(maleCount, femaleCount) {
+                return [['M', '남자', 'blue', maleCount], ['F', '여자', 'pink', femaleCount]]
+                    .flatMap(([gender, label, theme, count]) => Array.from({ length: count }, (_, index) => ({
+                        id: gender + (index + 1), title: label + ' ' + (index + 1) + '코트',
+                        gender, theme, match: null, upcoming: null
+                    })));
+            }
 
             // --- DOM Elements ---
             const setupView = document.getElementById('setup-view');
             const mainView = document.getElementById('main-view');
             const classContainer = document.getElementById('class-selection-container');
+            const venueSelect = document.getElementById('venue-select');
+            const customVenue = document.getElementById('custom-venue');
+            const maleCourts = document.getElementById('male-courts');
+            const femaleCourts = document.getElementById('female-courts');
+            const customClasses = document.getElementById('custom-classes');
+            const addClasses = document.getElementById('add-classes');
+            const clearClasses = document.getElementById('clear-classes');
+            const classInputError = document.getElementById('class-input-error');
+            const classSelectionSummary = document.getElementById('class-selection-summary');
+            const activeVenueSummary = document.getElementById('active-venue-summary');
             const exceptionSettings = document.getElementById('exception-settings');
             const exceptionToggle = document.getElementById('exception-toggle');
             const exceptionRows = document.getElementById('exception-rows');
@@ -321,10 +366,9 @@
                 exceptionIndicator.textContent = open ? '−' : '+';
             }
 
-            function initSetup() {
-                classContainer.innerHTML = '';
-                exceptionList.innerHTML = '';
-                for (let i = 1; i <= 12; i++) {
+            function addClassOption(i) {
+                if (classContainer.querySelector('.class-checkbox[value="' + i + '"]')) return;
+                {
                     classContainer.insertAdjacentHTML('beforeend', `
                         <label class="class-option">
                             <input type="checkbox" class="class-checkbox" value="${i}" aria-label="${i}반">
@@ -340,8 +384,33 @@
                                 </label>`).join('')}
                         </div>`);
                 }
+            }
+
+            function setClassSelected(box, checked) {
+                box.checked = checked;
+                const row = document.getElementById('exception-' + box.value);
+                row.hidden = !checked;
+                row.querySelectorAll('.team-checkbox').forEach(teamBox => { teamBox.checked = checked; });
+                document.getElementById('class-note-' + box.value).textContent = '';
+            }
+
+            function initSetup() {
+                classContainer.innerHTML = '';
+                exceptionList.innerHTML = '';
+                for (let i = 1; i <= 12; i++) addClassOption(i);
+                customClasses.value = '';
+                classInputError.classList.add('hidden');
                 setExceptionsOpen(false);
                 syncExceptions();
+            }
+
+            function syncCourtOptions() {
+                customVenue.hidden = venueSelect.value !== 'custom';
+                exceptionList.querySelectorAll('.team-checkbox').forEach(box => {
+                    box.disabled = box.dataset.gender === 'M' ? Number(maleCourts.value) === 0 : Number(femaleCourts.value) === 0;
+                });
+                syncExceptions();
+                setupError.classList.add('hidden');
             }
 
             function syncExceptions() {
@@ -352,6 +421,7 @@
                     document.getElementById(`class-note-${value}`).textContent = count === teamTypes.length ? '' : `${count}팀`;
                     changes += teamTypes.length - count;
                 });
+                classSelectionSummary.textContent = classes.length + '개 반 선택';
                 exceptionSettings.hidden = classes.length === 0;
                 if (exceptionSettings.hidden) setExceptionsOpen(false);
                 exceptionTitle.textContent = changes ? `빠지는 팀 설정 (${changes}팀 제외)` : '빠지는 팀 설정';
@@ -362,16 +432,49 @@
             }
 
             initSetup();
+            syncCourtOptions();
+
+            function addRequestedClasses() {
+                const input = customClasses.value.trim();
+                const tokens = input.split(/[\s,，]+/).filter(Boolean);
+                if (!tokens.length || tokens.some(token => !/^\d{1,2}반?$/.test(token) || Number(token.replace('반', '')) < 1)) {
+                    classInputError.textContent = '1~99 사이의 반 번호를 쉼표나 공백으로 구분해 입력하세요.';
+                    classInputError.classList.remove('hidden');
+                    return;
+                }
+                const numbers = [...new Set(tokens.map(token => Number(token.replace('반', ''))))].sort((a,b) => a-b);
+                numbers.forEach(number => {
+                    addClassOption(number);
+                    const box = classContainer.querySelector('.class-checkbox[value="' + number + '"]');
+                    if (!box.checked) setClassSelected(box, true);
+                });
+                // Keep cards and exception rows in numerical order.
+                [...classContainer.children].sort((a,b) => Number(a.querySelector('input').value) - Number(b.querySelector('input').value))
+                    .forEach(label => classContainer.appendChild(label));
+                [...exceptionList.children].sort((a,b) => Number(a.id.replace('exception-', '')) - Number(b.id.replace('exception-', '')))
+                    .forEach(row => exceptionList.appendChild(row));
+                customClasses.value = '';
+                classInputError.classList.add('hidden');
+                syncCourtOptions();
+            }
 
             // --- Event Listeners ---
+            [venueSelect, maleCourts, femaleCourts].forEach(control => control.addEventListener('change', syncCourtOptions));
+            customVenue.addEventListener('input', () => setupError.classList.add('hidden'));
+            addClasses.addEventListener('click', addRequestedClasses);
+            customClasses.addEventListener('keydown', event => {
+                if (event.key === 'Enter') { event.preventDefault(); addRequestedClasses(); }
+            });
+            clearClasses.addEventListener('click', () => {
+                classContainer.querySelectorAll('.class-checkbox:checked').forEach(box => setClassSelected(box, false));
+                syncExceptions();
+                setupError.classList.add('hidden');
+            });
             exceptionToggle.addEventListener('click', () => setExceptionsOpen(exceptionRows.hidden));
 
             classContainer.addEventListener('change', ({ target }) => {
                 if (!target.matches('.class-checkbox')) return;
-                const row = document.getElementById(`exception-${target.value}`);
-                row.hidden = !target.checked;
-                row.querySelectorAll('.team-checkbox').forEach(box => { box.checked = target.checked; });
-                document.getElementById(`class-note-${target.value}`).textContent = '';
+                setClassSelected(target, target.checked);
                 syncExceptions();
                 setupError.classList.add('hidden');
             });
@@ -383,7 +486,15 @@
             });
 
             startBtn.addEventListener('click', () => {
-                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked'), box => ({
+                const maleCount = Number(maleCourts.value);
+                const femaleCount = Number(femaleCourts.value);
+                const venue = venueSelect.value === 'custom' ? customVenue.value.trim() : venueSelect.value;
+                if (!venue || (!maleCount && !femaleCount)) {
+                    setupError.textContent = !venue ? '경기장 이름을 입력하세요.' : '사용할 코트를 1개 이상 선택하세요.';
+                    setupError.classList.remove('hidden');
+                    return;
+                }
+                const roster = Array.from(exceptionList.querySelectorAll('.team-checkbox:checked:not(:disabled)'), box => ({
                     classId: Number(box.dataset.classId),
                     type: box.value,
                     gender: box.dataset.gender
@@ -396,7 +507,9 @@
                     return;
                 }
                 setupError.classList.add('hidden');
-                selectedClasses = [...new Set(roster.map(team => team.classId))];
+                selectedClasses = [...new Set(roster.map(team => team.classId))].sort((a,b) => a-b);
+                courts = buildCourts(maleCount, femaleCount);
+                activeVenueSummary.textContent = venue + ' · 남자 ' + maleCount + '코트 · 여자 ' + femaleCount + '코트';
                 initializeTeams(roster);
                 // Start with one current matchup on each eligible court. Do not reserve next games yet.
                 courts.forEach(court => createMatchForCourt(court.id, false, false));
@@ -472,10 +585,11 @@
                 historyCourtId = null;
                 pendingWithdrawal = null;
                 globalTick = 0;
-                courts.forEach(c => { c.match = null; c.upcoming = null; });
+                courts = [];
                 
                 // Clear individual and all-team selections.
                 initSetup();
+                syncCourtOptions();
                 setupError.classList.add('hidden');
                 
                 resetModal.classList.add('hidden');
