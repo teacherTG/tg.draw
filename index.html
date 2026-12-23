@@ -25,7 +25,15 @@
         }
         .gym-far-end { text-align:center; font-size:.68rem; font-weight:700; color:#684b31; margin:0 0 .4rem; letter-spacing:.04em; }
         .court-map { display:grid; gap:.35rem; }
+        .court-map-row { position:relative; }
         .court-map-option { display:block; position:relative; cursor:pointer; }
+        .court-gender-pick { position:absolute; z-index:2; left:52%; right:4%; top:50%; transform:translateY(-50%); display:flex; justify-content:center; gap:.25rem; }
+        .court-gender-button { flex:1; min-height:44px; max-width:62px; padding:0 .1rem; font-size:.75rem; font-weight:800; border:1px solid #64748b; border-radius:.45rem; color:#cbd5e1; background:#39465a; }
+        .court-gender-button[aria-pressed="true"] { background:#65758a; border-color:#a5b4c5; color:white; }
+        .court-map-row:has(.court-toggle:checked) .court-gender-button { background:#edfcc7; color:#235237; border-color:#79a35e; }
+        .court-map-row:has(.court-toggle:checked) .court-gender-button[data-gender="M"][aria-pressed="true"] { background:#155e9b; color:white; border-color:#155e9b; }
+        .court-map-row:has(.court-toggle:checked) .court-gender-button[data-gender="F"][aria-pressed="true"] { background:#a61d5b; color:white; border-color:#a61d5b; }
+        .court-gender-button:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px; }
         .court-map-option > input { position:absolute; opacity:0; width:1px; height:1px; }
         .court-drawing {
             position:relative; display:grid; grid-template-columns:1fr 1fr; align-items:center;
@@ -38,7 +46,7 @@
         .court-net { stroke:#8494a7; stroke-width:2.5; stroke-dasharray:3 2; fill:none; }
         .net-post { fill:#94a3b8; }
         .court-number,.court-info { position:relative; z-index:1; pointer-events:none; text-align:center; justify-self:center; }
-        .court-number { font-size:1.15rem; font-weight:900; padding:.1rem .45rem; border-radius:.4rem; background:#293548; }
+        .court-number { font-size:1.05rem; font-weight:900; padding:.1rem .3rem; border-radius:.4rem; background:#293548; display:flex; align-items:center; flex-wrap:wrap; justify-content:center; gap:.25rem; }
         .court-info { display:flex; align-items:center; gap:.35rem; font-size:.75rem; font-weight:700; background:#293548; padding:.12rem .35rem; border-radius:.4rem; }
         .court-status-on,.court-status-off { border-radius:.3rem; padding:.15rem .3rem; font-size:.7rem; font-weight:800; }
         .court-status-on { display:none; }
@@ -131,66 +139,86 @@
             <div class="mb-6">
                 <div class="mb-5">
                     <h2 class="text-lg font-bold mb-1 text-gray-800">사용할 코트</h2>
-                    <p class="text-xs text-gray-500 mb-2">무대에서 가까운 1코트부터 순서대로 표시했어요. 코트 그림을 눌러 선택하세요.</p>
+                    <p class="text-xs text-gray-500 mb-2">무대 기준 1~4코트. 그림을 눌러 사용 여부를 바꾸고, 남자·여자 버튼으로 부문을 선택하세요.</p>
                     <div class="gym-diagram" aria-label="무대 기준 강당 코트 배치도">
                         <div class="gym-far-end">강당 안쪽</div>
                         <div id="court-toggles" class="court-map">
-                            <label class="court-map-option">
-                                <input type="checkbox" class="court-toggle" value="4" aria-label="4코트 (여자)" checked>
-                                <span class="court-drawing">
-                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
-                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
-                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
-                                        <path d="M160 1 V63" class="court-net"/>
-                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
-                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
-                                    </svg>
-                                    <span class="court-number">4코트</span>
-                                    <span class="court-info"><span class="court-category">여자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
-                                </span>
-                            </label>
-                            <label class="court-map-option">
-                                <input type="checkbox" class="court-toggle" value="3" aria-label="3코트 (여자)" checked>
-                                <span class="court-drawing">
-                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
-                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
-                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
-                                        <path d="M160 1 V63" class="court-net"/>
-                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
-                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
-                                    </svg>
-                                    <span class="court-number">3코트</span>
-                                    <span class="court-info"><span class="court-category">여자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
-                                </span>
-                            </label>
-                            <label class="court-map-option">
-                                <input type="checkbox" class="court-toggle" value="2" aria-label="2코트 (남자)" checked>
-                                <span class="court-drawing">
-                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
-                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
-                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
-                                        <path d="M160 1 V63" class="court-net"/>
-                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
-                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
-                                    </svg>
-                                    <span class="court-number">2코트</span>
-                                    <span class="court-info"><span class="court-category">남자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
-                                </span>
-                            </label>
-                            <label class="court-map-option">
-                                <input type="checkbox" class="court-toggle" value="1" aria-label="1코트 (남자)" checked>
-                                <span class="court-drawing">
-                                    <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
-                                        <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
-                                        <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
-                                        <path d="M160 1 V63" class="court-net"/>
-                                        <circle cx="160" cy="5" r="2.25" class="net-post"/>
-                                        <circle cx="160" cy="59" r="2.25" class="net-post"/>
-                                    </svg>
-                                    <span class="court-number">1코트</span>
-                                    <span class="court-info"><span class="court-category">남자</span><span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
-                                </span>
-                            </label>
+                            <div class="court-map-row">
+                                <label class="court-map-option">
+                                    <input type="checkbox" class="court-toggle" value="4" data-gender="F" aria-label="4코트 (여자)" checked>
+                                    <span class="court-drawing">
+                                        <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                            <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                            <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                            <path d="M160 1 V63" class="court-net"/>
+                                            <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                            <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                        </svg>
+                                        <span class="court-number">4코트 <span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                    </span>
+                                </label>
+                                <div class="court-gender-pick" role="group" aria-label="4코트 부문 선택">
+                                    <button type="button" class="court-gender-button" data-court="4" data-gender="M" aria-label="4코트 남자" aria-pressed="false">남자</button>
+                                    <button type="button" class="court-gender-button" data-court="4" data-gender="F" aria-label="4코트 여자" aria-pressed="true">여자</button>
+                                </div>
+                            </div>
+                            <div class="court-map-row">
+                                <label class="court-map-option">
+                                    <input type="checkbox" class="court-toggle" value="3" data-gender="F" aria-label="3코트 (여자)" checked>
+                                    <span class="court-drawing">
+                                        <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                            <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                            <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                            <path d="M160 1 V63" class="court-net"/>
+                                            <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                            <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                        </svg>
+                                        <span class="court-number">3코트 <span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                    </span>
+                                </label>
+                                <div class="court-gender-pick" role="group" aria-label="3코트 부문 선택">
+                                    <button type="button" class="court-gender-button" data-court="3" data-gender="M" aria-label="3코트 남자" aria-pressed="false">남자</button>
+                                    <button type="button" class="court-gender-button" data-court="3" data-gender="F" aria-label="3코트 여자" aria-pressed="true">여자</button>
+                                </div>
+                            </div>
+                            <div class="court-map-row">
+                                <label class="court-map-option">
+                                    <input type="checkbox" class="court-toggle" value="2" data-gender="M" aria-label="2코트 (남자)" checked>
+                                    <span class="court-drawing">
+                                        <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                            <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                            <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                            <path d="M160 1 V63" class="court-net"/>
+                                            <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                            <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                        </svg>
+                                        <span class="court-number">2코트 <span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                    </span>
+                                </label>
+                                <div class="court-gender-pick" role="group" aria-label="2코트 부문 선택">
+                                    <button type="button" class="court-gender-button" data-court="2" data-gender="M" aria-label="2코트 남자" aria-pressed="true">남자</button>
+                                    <button type="button" class="court-gender-button" data-court="2" data-gender="F" aria-label="2코트 여자" aria-pressed="false">여자</button>
+                                </div>
+                            </div>
+                            <div class="court-map-row">
+                                <label class="court-map-option">
+                                    <input type="checkbox" class="court-toggle" value="1" data-gender="M" aria-label="1코트 (남자)" checked>
+                                    <span class="court-drawing">
+                                        <svg aria-hidden="true" viewBox="0 0 320 64" preserveAspectRatio="none">
+                                            <rect x="6" y="5" width="308" height="54" rx="2" fill="none" class="court-line"/>
+                                            <path d="M106 5 V59 M214 5 V59" class="court-line attack-line"/>
+                                            <path d="M160 1 V63" class="court-net"/>
+                                            <circle cx="160" cy="5" r="2.25" class="net-post"/>
+                                            <circle cx="160" cy="59" r="2.25" class="net-post"/>
+                                        </svg>
+                                        <span class="court-number">1코트 <span class="court-status-on">✓ 사용</span><span class="court-status-off">미사용</span></span>
+                                    </span>
+                                </label>
+                                <div class="court-gender-pick" role="group" aria-label="1코트 부문 선택">
+                                    <button type="button" class="court-gender-button" data-court="1" data-gender="M" aria-label="1코트 남자" aria-pressed="true">남자</button>
+                                    <button type="button" class="court-gender-button" data-court="1" data-gender="F" aria-label="1코트 여자" aria-pressed="false">여자</button>
+                                </div>
+                            </div>
                         </div>
                         <div class="gym-stage"><span>▲</span> 무대 · 현재 위치</div>
                     </div>
@@ -480,7 +508,7 @@
 
             function selectedCourts() {
                 return buildCourts(courtToggles.filter(box => box.checked).sort((a,b) => Number(a.value) - Number(b.value)).map(box => ({
-                    number: Number(box.value), gender: Number(box.value) <= 2 ? 'M' : 'F'
+                    number: Number(box.value), gender: box.dataset.gender
                 })));
             }
             function syncCourtToggles() {
@@ -515,6 +543,18 @@
 
             // --- Event Listeners ---
             courtToggles.forEach(box => box.addEventListener('change', syncCourtToggles));
+            document.querySelectorAll('.court-gender-button').forEach(button => button.addEventListener('click', () => {
+                const number = button.dataset.court;
+                const gender = button.dataset.gender;
+                const toggle = courtToggles.find(box => box.value === number);
+                if (!toggle) return;
+                toggle.dataset.gender = gender;
+                toggle.setAttribute('aria-label', number + '코트 (' + (gender === 'M' ? '남자' : '여자') + ')');
+                button.parentElement.querySelectorAll('.court-gender-button').forEach(option => {
+                    option.setAttribute('aria-pressed', String(option === button));
+                });
+                syncCourtToggles();
+            }));
             clearClasses.addEventListener('click', () => {
                 classContainer.querySelectorAll('.class-checkbox:checked').forEach(box => setClassSelected(box, false));
                 syncExceptions();
